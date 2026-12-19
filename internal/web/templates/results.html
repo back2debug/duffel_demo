@@ -1,0 +1,26 @@
+{{define "title"}}{{.Origin}} to {{.Destination}}{{end}}
+{{define "content"}}
+<h1>{{.Origin}} to {{.Destination}}</h1>
+<p class="summary">{{.Departure}}{{if .Return}} – return {{.Return}}{{end}} · {{.Adults}} {{plural .Adults "adult" "adults"}} · {{.Cabin}}{{if .Times}} · {{.Times}}{{end}} · <a href="/">New search</a></p>
+{{if .Filtered}}<p class="small">{{.Filtered}} {{plural .Filtered "flight" "flights"}} leaving outside your chosen times {{plural .Filtered "was" "were"}} hidden.</p>{{end}}
+{{if .Offers}}
+<table class="offers">
+  <thead><tr><th>Airline</th><th>Times</th><th>Duration</th><th>Stops</th><th>Price</th><th></th></tr></thead>
+  <tbody>
+  {{range .Offers}}
+  <tr>
+    <td>{{.Airline}}</td>
+    <td>{{range .Slices}}<div>{{.Origin}} {{.Depart}} → {{.Destination}} {{.Arrive}}
+      <div class="small">{{range $i, $s := .Segments}}{{if $i}} · {{end}}{{$s.FlightNumber}}{{if $s.OperatedBy}}, operated by {{$s.OperatedBy}}{{end}}{{end}}</div></div>{{end}}</td>
+    <td>{{range .Slices}}<div>{{.Duration}}</div>{{end}}</td>
+    <td>{{range .Slices}}<div>{{.Stops}}</div>{{end}}</td>
+    <td class="price">{{.Price}}</td>
+    <td><a class="button" href="/offers/{{.ID}}?shown_amount={{.Amount}}&amp;shown_currency={{.Currency}}">Select</a></td>
+  </tr>
+  {{end}}
+  </tbody>
+</table>
+{{else}}
+<p>No flights found for this search. Try other dates or airports{{if .Times}}, or set the times to Any time{{end}}.</p>
+{{end}}
+{{end}}

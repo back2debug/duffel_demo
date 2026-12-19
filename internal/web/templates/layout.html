@@ -1,0 +1,63 @@
+{{define "layout"}}<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{template "title" .Page}} · Flight booking demo</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header class="site"><a href="/">Flight booking demo</a></header>
+{{if fakeData}}<div class="banner" role="status">Fake data: these flights aren't real. Set DUFFEL_DEMO_TOKEN to search Duffel's test mode.</div>{{end}}
+<main>
+{{template "content" .Page}}
+</main>
+{{if .Calls}}{{template "api-calls" .Calls}}{{end}}
+</body>
+</html>
+{{end}}
+
+{{define "summary-row"}}{{if .Note}}<tr class="note level{{.Level}}"><td colspan="2">{{.Note}}</td></tr>{{else}}<tr class="level{{.Level}}"><td>{{.Label}}</td><td class="price">{{.Price}}</td></tr>{{end}}{{end}}
+{{define "problems"}}{{if .}}
+<div class="problems" role="alert">
+  <p>Please fix the following:</p>
+  <ul>{{range .}}<li>{{.}}</li>{{end}}</ul>
+</div>
+{{end}}{{end}}
+
+{{define "slice"}}
+<div class="slice">
+  <div class="route"><strong>{{.Origin}} → {{.Destination}}</strong> · {{.Duration}} · {{.Stops}}</div>
+  <ol class="segments">
+    {{range .Segments}}
+    <li>{{.FlightNumber}} {{.Airline}}{{if .OperatedBy}} (operated by {{.OperatedBy}}){{end}}: {{.Origin}} {{.Depart}} → {{.Destination}} {{.Arrive}}</li>
+    {{end}}
+  </ol>
+</div>
+{{end}}
+
+{{define "api-calls"}}
+<details class="api-calls">
+  <summary>Duffel API details: {{len .}} {{plural (len .) "call" "calls"}} for this page</summary>
+  <p class="small">Every call this page made to Duffel, in order, with the request sent and the response received. The access token and Duffel's client keys are never shown. This includes any passenger details you entered.</p>
+  {{range .}}
+  <details class="api-call{{if .Failed}} failed{{end}}">
+    <summary><strong>{{.Step}}</strong><br><code>{{.Method}} {{.Path}}</code> → <span class="status">{{.Status}}</span> · {{.Duration}}{{if .RequestID}} · request ID {{.RequestID}}{{end}}</summary>
+    {{if .Err}}<p class="api-error">Error: {{.Err}}</p>{{end}}
+    <h3>Request</h3>
+    <pre>{{.Method}} {{.URL}}
+{{range .RequestHeaders}}{{.Name}}: {{.Value}}
+{{end}}</pre>
+    {{if .RequestBody}}<pre class="body">{{.RequestBody}}</pre>{{else}}<p class="small">No request body.</p>{{end}}
+    {{if .Status}}
+    <h3>Response</h3>
+    <pre>{{.Status}}
+{{range .ResponseHeaders}}{{.Name}}: {{.Value}}
+{{end}}</pre>
+    {{if .ResponseBody}}<pre class="body">{{.ResponseBody}}</pre>{{else}}<p class="small">No response body.</p>{{end}}
+    {{if .Truncated}}<p class="small">The response was longer than 1 MB; only the start is shown.</p>{{end}}
+    {{end}}
+  </details>
+  {{end}}
+</details>
+{{end}}

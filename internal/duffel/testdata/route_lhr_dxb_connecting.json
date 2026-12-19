@@ -1,0 +1,1276 @@
+{
+  "data": {
+    "airline_credit_ids": [],
+    "offers": [
+      {
+        "created_at": "2026-12-18T20:23:22.744890Z",
+        "updated_at": "2026-12-18T20:23:22.744890Z",
+        "id": "off_035H0cnoez3e78e8GVuQl6",
+        "live_mode": false,
+        "expires_at": "2026-12-18T20:53:22.744895Z",
+        "supported_loyalty_programmes": [],
+        "base_amount": "195.19",
+        "intended_base_amount": "195.19",
+        "base_currency": "USD",
+        "tax_amount": "35.13",
+        "tax_currency": "USD",
+        "total_amount": "230.32",
+        "intended_total_amount": "230.32",
+        "total_currency": "USD",
+        "total_emissions_kg": "348",
+        "passenger_identity_documents_required": false,
+        "supported_passenger_identity_document_types": [
+          "passport",
+          "known_traveler_number",
+          "passenger_redress_number"
+        ],
+        "partial": false,
+        "private_fares": [],
+        "conditions": {
+          "change_before_departure": {
+            "allowed": false,
+            "penalty_amount": null,
+            "penalty_currency": null
+          },
+          "refund_before_departure": {
+            "allowed": true,
+            "penalty_amount": "40.00",
+            "penalty_currency": "USD"
+          }
+        },
+        "owner": {
+          "conditions_of_carriage_url": "https://duffelairways.com/dummy-url/conditions-of-carriage",
+          "iata_code": "ZZ",
+          "id": "arl_00009VME7D6ivUu8dn35WK",
+          "logo_lockup_url": null,
+          "logo_symbol_url": "https://assets.duffel.com/img/airlines/for-light-background/full-color-logo/ZZ.svg",
+          "name": "Duffel Airways"
+        },
+        "slices": [
+          {
+            "id": "sli_0000BDaR4nzxYW9YpDDw0P",
+            "duration": "PT8H29M",
+            "destination_type": "airport",
+            "origin_type": "airport",
+            "fare_brand_name": "Basic",
+            "ngs_shelf": 1,
+            "conditions": {
+              "change_before_departure": {
+                "allowed": false,
+                "penalty_amount": null,
+                "penalty_currency": null
+              },
+              "advance_seat_selection": null,
+              "priority_boarding": null,
+              "priority_check_in": null
+            },
+            "comparison_key": "AoQNCA==",
+            "origin": {
+              "iata_code": "LHR",
+              "iata_country_code": "GB",
+              "id": "arp_lhr_gb",
+              "name": "Heathrow Airport",
+              "latitude": 51.470311,
+              "longitude": -0.458118,
+              "icao_code": "EGLL",
+              "time_zone": "Europe/London",
+              "city_name": "London",
+              "iata_city_code": "LON",
+              "type": "airport",
+              "city": {
+                "iata_code": "LON",
+                "iata_country_code": "GB",
+                "id": "cit_lon_gb",
+                "name": "London",
+                "latitude": null,
+                "longitude": null,
+                "icao_code": null,
+                "time_zone": null,
+                "city_name": null,
+                "iata_city_code": "LON",
+                "type": "city"
+              }
+            },
+            "destination": {
+              "iata_code": "DXB",
+              "iata_country_code": "AE",
+              "id": "arp_dxb_ae",
+              "name": "Dubai International Airport",
+              "latitude": 25.252987,
+              "longitude": 55.365035,
+              "icao_code": "OMDB",
+              "time_zone": "Asia/Dubai",
+              "city_name": "Dubai",
+              "iata_city_code": "DXB",
+              "type": "airport",
+              "city": {
+                "iata_code": "DXB",
+                "iata_country_code": "AE",
+                "id": "cit_dxb_ae",
+                "name": "Dubai",
+                "latitude": null,
+                "longitude": null,
+                "icao_code": null,
+                "time_zone": null,
+                "city_name": null,
+                "iata_city_code": "DXB",
+                "type": "city"
+              }
+            },
+            "segments": [
+              {
+                "id": "seg_0000BDaR4nzxYW9YpDDw0K",
+                "arriving_at": "2027-01-17T14:50:00",
+                "departing_at": "2027-01-17T12:23:00",
+                "destination_terminal": "1",
+                "distance": "654.252092785058",
+                "duration": "PT1H27M",
+                "marketing_carrier_flight_number": "9766",
+                "operating_carrier_flight_number": "9766",
+                "origin_terminal": "2",
+                "media": [],
+                "passengers": [
+                  {
+                    "passenger_id": "pas_0000BDaR4ntvuvKgWWP7cA",
+                    "cabin_class": "economy",
+                    "cabin_class_marketing_name": "Economy",
+                    "fare_basis_code": "Y20LGTN2",
+                    "baggages": [
+                      {
+                        "type": "checked",
+                        "quantity": 1
+                      },
+                      {
+                        "type": "carry_on",
+                        "quantity": 1
+                      }
+                    ],
+                    "cabin": {
+                      "marketing_name": "Economy",
+                      "name": "economy",
+                      "amenities": {
+                        "wifi": {
+                          "available": true,
+                          "cost": "paid"
+                        },
+                        "seat": {
+                          "type": null,
+                          "legroom": "n/a",
+                          "pitch": "30"
+                        },
+                        "power": {
+                          "available": true
+                        }
+                      }
+                    }
+                  }
+                ],
+                "stops": [],
+                "aircraft": null,
+                "marketing_carrier": {
+                  "conditions_of_carriage_url": "https://duffelairways.com/dummy-url/conditions-of-carriage",
+                  "iata_code": "ZZ",
+                  "id": "arl_00009VME7D6ivUu8dn35WK",
+                  "logo_lockup_url": null,
+                  "logo_symbol_url": "https://assets.duffel.com/img/airlines/for-light-background/full-color-logo/ZZ.svg",
+                  "name": "Duffel Airways"
+                },
+                "operating_carrier": {
+                  "conditions_of_carriage_url": "https://duffelairways.com/dummy-url/conditions-of-carriage",
+                  "iata_code": "ZZ",
+                  "id": "arl_00009VME7D6ivUu8dn35WK",
+                  "logo_lockup_url": null,
+                  "logo_symbol_url": "https://assets.duffel.com/img/airlines/for-light-background/full-color-logo/ZZ.svg",
+                  "name": "Duffel Airways"
+                },
+                "origin": {
+                  "iata_code": "LHR",
+                  "iata_country_code": "GB",
+                  "id": "arp_lhr_gb",
+                  "name": "Heathrow Airport",
+                  "latitude": 51.470311,
+                  "longitude": -0.458118,
+                  "icao_code": "EGLL",
+                  "time_zone": "Europe/London",
+                  "city_name": "London",
+                  "iata_city_code": "LON",
+                  "type": "airport",
+                  "city": {
+                    "iata_code": "LON",
+                    "iata_country_code": "GB",
+                    "id": "cit_lon_gb",
+                    "name": "London",
+                    "latitude": null,
+                    "longitude": null,
+                    "icao_code": null,
+                    "time_zone": null,
+                    "city_name": null,
+                    "iata_city_code": "LON",
+                    "type": "city"
+                  }
+                },
+                "destination": {
+                  "iata_code": "FRA",
+                  "iata_country_code": "DE",
+                  "id": "arp_fra_de",
+                  "name": "Frankfurt am Main Airport",
+                  "latitude": 50.034866,
+                  "longitude": 8.567755,
+                  "icao_code": "EDDF",
+                  "time_zone": "Europe/Berlin",
+                  "city_name": "Frankfurt",
+                  "iata_city_code": "FRA",
+                  "type": "airport",
+                  "city": {
+                    "iata_code": "FRA",
+                    "iata_country_code": "DE",
+                    "id": "cit_fra_de",
+                    "name": "Frankfurt",
+                    "latitude": null,
+                    "longitude": null,
+                    "icao_code": null,
+                    "time_zone": null,
+                    "city_name": null,
+                    "iata_city_code": "FRA",
+                    "type": "city"
+                  }
+                }
+              },
+              {
+                "id": "seg_0000BDaR4nzxYW9YpDDw0O",
+                "arriving_at": "2027-01-18T01:37:00",
+                "departing_at": "2027-01-17T15:35:00",
+                "destination_terminal": "1",
+                "distance": "4843.482482318047",
+                "duration": "PT7H2M",
+                "marketing_carrier_flight_number": "9766",
+                "operating_carrier_flight_number": "9766",
+                "origin_terminal": "2",
+                "media": [],
+                "passengers": [
+                  {
+                    "passenger_id": "pas_0000BDaR4ntvuvKgWWP7cA",
+                    "cabin_class": "economy",
+                    "cabin_class_marketing_name": "Economy",
+                    "fare_basis_code": "Y20LGTN2",
+                    "baggages": [
+                      {
+                        "type": "checked",
+                        "quantity": 1
+                      },
+                      {
+                        "type": "carry_on",
+                        "quantity": 1
+                      }
+                    ],
+                    "cabin": {
+                      "marketing_name": "Economy",
+                      "name": "economy",
+                      "amenities": {
+                        "wifi": {
+                          "available": true,
+                          "cost": "paid"
+                        },
+                        "seat": {
+                          "type": null,
+                          "legroom": "n/a",
+                          "pitch": "30"
+                        },
+                        "power": {
+                          "available": true
+                        }
+                      }
+                    }
+                  }
+                ],
+                "stops": [],
+                "aircraft": null,
+                "marketing_carrier": {
+                  "conditions_of_carriage_url": "https://duffelairways.com/dummy-url/conditions-of-carriage",
+                  "iata_code": "ZZ",
+                  "id": "arl_00009VME7D6ivUu8dn35WK",
+                  "logo_lockup_url": null,
+                  "logo_symbol_url": "https://assets.duffel.com/img/airlines/for-light-background/full-color-logo/ZZ.svg",
+                  "name": "Duffel Airways"
+                },
+                "operating_carrier": {
+                  "conditions_of_carriage_url": "https://duffelairways.com/dummy-url/conditions-of-carriage",
+                  "iata_code": "ZZ",
+                  "id": "arl_00009VME7D6ivUu8dn35WK",
+                  "logo_lockup_url": null,
+                  "logo_symbol_url": "https://assets.duffel.com/img/airlines/for-light-background/full-color-logo/ZZ.svg",
+                  "name": "Duffel Airways"
+                },
+                "origin": {
+                  "iata_code": "FRA",
+                  "iata_country_code": "DE",
+                  "id": "arp_fra_de",
+                  "name": "Frankfurt am Main Airport",
+                  "latitude": 50.034866,
+                  "longitude": 8.567755,
+                  "icao_code": "EDDF",
+                  "time_zone": "Europe/Berlin",
+                  "city_name": "Frankfurt",
+                  "iata_city_code": "FRA",
+                  "type": "airport",
+                  "city": {
+                    "iata_code": "FRA",
+                    "iata_country_code": "DE",
+                    "id": "cit_fra_de",
+                    "name": "Frankfurt",
+                    "latitude": null,
+                    "longitude": null,
+                    "icao_code": null,
+                    "time_zone": null,
+                    "city_name": null,
+                    "iata_city_code": "FRA",
+                    "type": "city"
+                  }
+                },
+                "destination": {
+                  "iata_code": "DXB",
+                  "iata_country_code": "AE",
+                  "id": "arp_dxb_ae",
+                  "name": "Dubai International Airport",
+                  "latitude": 25.252987,
+                  "longitude": 55.365035,
+                  "icao_code": "OMDB",
+                  "time_zone": "Asia/Dubai",
+                  "city_name": "Dubai",
+                  "iata_city_code": "DXB",
+                  "type": "airport",
+                  "city": {
+                    "iata_code": "DXB",
+                    "iata_country_code": "AE",
+                    "id": "cit_dxb_ae",
+                    "name": "Dubai",
+                    "latitude": null,
+                    "longitude": null,
+                    "icao_code": null,
+                    "time_zone": null,
+                    "city_name": null,
+                    "iata_city_code": "DXB",
+                    "type": "city"
+                  }
+                }
+              }
+            ]
+          }
+        ],
+        "passengers": [
+          {
+            "id": "pas_0000BDaR4ntvuvKgWWP7cA",
+            "type": "adult",
+            "fare_type": null,
+            "age": null,
+            "given_name": null,
+            "family_name": null,
+            "loyalty_programme_accounts": []
+          }
+        ],
+        "available_services": null,
+        "payment_requirements": {
+          "requires_instant_payment": false,
+          "payment_required_by": "2026-12-21T20:23:22Z",
+          "price_guarantee_expires_at": "2026-12-20T20:23:22Z"
+        },
+        "intended_services": null,
+        "available_airline_credit_ids": []
+      },
+      {
+        "created_at": "2026-12-18T20:23:22.744853Z",
+        "updated_at": "2026-12-18T20:23:22.744853Z",
+        "id": "off_035H0cnoez3e78e8GVu9i4",
+        "live_mode": false,
+        "expires_at": "2026-12-18T20:53:22.744859Z",
+        "supported_loyalty_programmes": [
+          "AA",
+          "AS",
+          "CX",
+          "MH",
+          "BA",
+          "AY",
+          "UL",
+          "QF",
+          "IB",
+          "JL",
+          "QR",
+          "RJ",
+          "AT",
+          "WY"
+        ],
+        "base_amount": "183.33",
+        "intended_base_amount": "183.33",
+        "base_currency": "USD",
+        "tax_amount": "33.00",
+        "tax_currency": "USD",
+        "total_amount": "216.33",
+        "intended_total_amount": "216.33",
+        "total_currency": "USD",
+        "total_emissions_kg": "691",
+        "passenger_identity_documents_required": false,
+        "supported_passenger_identity_document_types": [
+          "passport",
+          "known_traveler_number",
+          "passenger_redress_number"
+        ],
+        "partial": false,
+        "private_fares": [],
+        "conditions": {
+          "change_before_departure": {
+            "allowed": true,
+            "penalty_amount": "40.00",
+            "penalty_currency": "USD"
+          },
+          "refund_before_departure": {
+            "allowed": true,
+            "penalty_amount": "40.00",
+            "penalty_currency": "USD"
+          }
+        },
+        "owner": {
+          "conditions_of_carriage_url": "https://www.britishairways.com/en-gb/information/legal/british-airways/general-conditions-of-carriage",
+          "iata_code": "BA",
+          "id": "arl_00009VME7DBKeMags5CliQ",
+          "logo_lockup_url": "https://assets.duffel.com/img/airlines/for-light-background/full-color-lockup/BA.svg",
+          "logo_symbol_url": "https://assets.duffel.com/img/airlines/for-light-background/full-color-logo/BA.svg",
+          "name": "British Airways"
+        },
+        "slices": [
+          {
+            "id": "sli_0000BDaR4nzxYW9YpDDw0M",
+            "duration": "PT8H29M",
+            "destination_type": "airport",
+            "origin_type": "airport",
+            "fare_brand_name": "Basic",
+            "ngs_shelf": 1,
+            "conditions": {
+              "change_before_departure": {
+                "allowed": true,
+                "penalty_amount": "40.00",
+                "penalty_currency": "USD"
+              },
+              "advance_seat_selection": null,
+              "priority_boarding": null,
+              "priority_check_in": null
+            },
+            "comparison_key": "BVQqKA==",
+            "origin": {
+              "iata_code": "LHR",
+              "iata_country_code": "GB",
+              "id": "arp_lhr_gb",
+              "name": "Heathrow Airport",
+              "latitude": 51.470311,
+              "longitude": -0.458118,
+              "icao_code": "EGLL",
+              "time_zone": "Europe/London",
+              "city_name": "London",
+              "iata_city_code": "LON",
+              "type": "airport",
+              "city": {
+                "iata_code": "LON",
+                "iata_country_code": "GB",
+                "id": "cit_lon_gb",
+                "name": "London",
+                "latitude": null,
+                "longitude": null,
+                "icao_code": null,
+                "time_zone": null,
+                "city_name": null,
+                "iata_city_code": "LON",
+                "type": "city"
+              }
+            },
+            "destination": {
+              "iata_code": "DXB",
+              "iata_country_code": "AE",
+              "id": "arp_dxb_ae",
+              "name": "Dubai International Airport",
+              "latitude": 25.252987,
+              "longitude": 55.365035,
+              "icao_code": "OMDB",
+              "time_zone": "Asia/Dubai",
+              "city_name": "Dubai",
+              "iata_city_code": "DXB",
+              "type": "airport",
+              "city": {
+                "iata_code": "DXB",
+                "iata_country_code": "AE",
+                "id": "cit_dxb_ae",
+                "name": "Dubai",
+                "latitude": null,
+                "longitude": null,
+                "icao_code": null,
+                "time_zone": null,
+                "city_name": null,
+                "iata_city_code": "DXB",
+                "type": "city"
+              }
+            },
+            "segments": [
+              {
+                "id": "seg_0000BDaR4nzxYW9YpDDw0J",
+                "arriving_at": "2027-01-17T14:50:00",
+                "departing_at": "2027-01-17T12:23:00",
+                "destination_terminal": "1",
+                "distance": "654.252092785058",
+                "duration": "PT1H27M",
+                "marketing_carrier_flight_number": "0109",
+                "operating_carrier_flight_number": "0109",
+                "origin_terminal": "2",
+                "media": [],
+                "passengers": [
+                  {
+                    "passenger_id": "pas_0000BDaR4ntvuvKgWWP7cA",
+                    "cabin_class": "economy",
+                    "cabin_class_marketing_name": "Economy",
+                    "fare_basis_code": "Y20LGTN2",
+                    "baggages": [
+                      {
+                        "type": "checked",
+                        "quantity": 1
+                      },
+                      {
+                        "type": "carry_on",
+                        "quantity": 1
+                      }
+                    ],
+                    "cabin": {
+                      "marketing_name": "Economy",
+                      "name": "economy",
+                      "amenities": {
+                        "wifi": {
+                          "available": true,
+                          "cost": "paid"
+                        },
+                        "seat": {
+                          "type": null,
+                          "legroom": "n/a",
+                          "pitch": "30"
+                        },
+                        "power": {
+                          "available": true
+                        }
+                      }
+                    }
+                  }
+                ],
+                "stops": [],
+                "aircraft": null,
+                "marketing_carrier": {
+                  "conditions_of_carriage_url": "https://www.britishairways.com/en-gb/information/legal/british-airways/general-conditions-of-carriage",
+                  "iata_code": "BA",
+                  "id": "arl_00009VME7DBKeMags5CliQ",
+                  "logo_lockup_url": "https://assets.duffel.com/img/airlines/for-light-background/full-color-lockup/BA.svg",
+                  "logo_symbol_url": "https://assets.duffel.com/img/airlines/for-light-background/full-color-logo/BA.svg",
+                  "name": "British Airways"
+                },
+                "operating_carrier": {
+                  "conditions_of_carriage_url": "https://www.britishairways.com/en-gb/information/legal/british-airways/general-conditions-of-carriage",
+                  "iata_code": "BA",
+                  "id": "arl_00009VME7DBKeMags5CliQ",
+                  "logo_lockup_url": "https://assets.duffel.com/img/airlines/for-light-background/full-color-lockup/BA.svg",
+                  "logo_symbol_url": "https://assets.duffel.com/img/airlines/for-light-background/full-color-logo/BA.svg",
+                  "name": "British Airways"
+                },
+                "origin": {
+                  "iata_code": "LHR",
+                  "iata_country_code": "GB",
+                  "id": "arp_lhr_gb",
+                  "name": "Heathrow Airport",
+                  "latitude": 51.470311,
+                  "longitude": -0.458118,
+                  "icao_code": "EGLL",
+                  "time_zone": "Europe/London",
+                  "city_name": "London",
+                  "iata_city_code": "LON",
+                  "type": "airport",
+                  "city": {
+                    "iata_code": "LON",
+                    "iata_country_code": "GB",
+                    "id": "cit_lon_gb",
+                    "name": "London",
+                    "latitude": null,
+                    "longitude": null,
+                    "icao_code": null,
+                    "time_zone": null,
+                    "city_name": null,
+                    "iata_city_code": "LON",
+                    "type": "city"
+                  }
+                },
+                "destination": {
+                  "iata_code": "FRA",
+                  "iata_country_code": "DE",
+                  "id": "arp_fra_de",
+                  "name": "Frankfurt am Main Airport",
+                  "latitude": 50.034866,
+                  "longitude": 8.567755,
+                  "icao_code": "EDDF",
+                  "time_zone": "Europe/Berlin",
+                  "city_name": "Frankfurt",
+                  "iata_city_code": "FRA",
+                  "type": "airport",
+                  "city": {
+                    "iata_code": "FRA",
+                    "iata_country_code": "DE",
+                    "id": "cit_fra_de",
+                    "name": "Frankfurt",
+                    "latitude": null,
+                    "longitude": null,
+                    "icao_code": null,
+                    "time_zone": null,
+                    "city_name": null,
+                    "iata_city_code": "FRA",
+                    "type": "city"
+                  }
+                }
+              },
+              {
+                "id": "seg_0000BDaR4nzxYW9YpDDw0L",
+                "arriving_at": "2027-01-18T01:37:00",
+                "departing_at": "2027-01-17T15:35:00",
+                "destination_terminal": "1",
+                "distance": "4843.482482318047",
+                "duration": "PT7H2M",
+                "marketing_carrier_flight_number": "0109",
+                "operating_carrier_flight_number": "0109",
+                "origin_terminal": "2",
+                "media": [],
+                "passengers": [
+                  {
+                    "passenger_id": "pas_0000BDaR4ntvuvKgWWP7cA",
+                    "cabin_class": "economy",
+                    "cabin_class_marketing_name": "Economy",
+                    "fare_basis_code": "Y20LGTN2",
+                    "baggages": [
+                      {
+                        "type": "checked",
+                        "quantity": 1
+                      },
+                      {
+                        "type": "carry_on",
+                        "quantity": 1
+                      }
+                    ],
+                    "cabin": {
+                      "marketing_name": "Economy",
+                      "name": "economy",
+                      "amenities": {
+                        "wifi": {
+                          "available": true,
+                          "cost": "paid"
+                        },
+                        "seat": {
+                          "type": null,
+                          "legroom": "n/a",
+                          "pitch": "30"
+                        },
+                        "power": {
+                          "available": true
+                        }
+                      }
+                    }
+                  }
+                ],
+                "stops": [],
+                "aircraft": null,
+                "marketing_carrier": {
+                  "conditions_of_carriage_url": "https://www.britishairways.com/en-gb/information/legal/british-airways/general-conditions-of-carriage",
+                  "iata_code": "BA",
+                  "id": "arl_00009VME7DBKeMags5CliQ",
+                  "logo_lockup_url": "https://assets.duffel.com/img/airlines/for-light-background/full-color-lockup/BA.svg",
+                  "logo_symbol_url": "https://assets.duffel.com/img/airlines/for-light-background/full-color-logo/BA.svg",
+                  "name": "British Airways"
+                },
+                "operating_carrier": {
+                  "conditions_of_carriage_url": "https://www.britishairways.com/en-gb/information/legal/british-airways/general-conditions-of-carriage",
+                  "iata_code": "BA",
+                  "id": "arl_00009VME7DBKeMags5CliQ",
+                  "logo_lockup_url": "https://assets.duffel.com/img/airlines/for-light-background/full-color-lockup/BA.svg",
+                  "logo_symbol_url": "https://assets.duffel.com/img/airlines/for-light-background/full-color-logo/BA.svg",
+                  "name": "British Airways"
+                },
+                "origin": {
+                  "iata_code": "FRA",
+                  "iata_country_code": "DE",
+                  "id": "arp_fra_de",
+                  "name": "Frankfurt am Main Airport",
+                  "latitude": 50.034866,
+                  "longitude": 8.567755,
+                  "icao_code": "EDDF",
+                  "time_zone": "Europe/Berlin",
+                  "city_name": "Frankfurt",
+                  "iata_city_code": "FRA",
+                  "type": "airport",
+                  "city": {
+                    "iata_code": "FRA",
+                    "iata_country_code": "DE",
+                    "id": "cit_fra_de",
+                    "name": "Frankfurt",
+                    "latitude": null,
+                    "longitude": null,
+                    "icao_code": null,
+                    "time_zone": null,
+                    "city_name": null,
+                    "iata_city_code": "FRA",
+                    "type": "city"
+                  }
+                },
+                "destination": {
+                  "iata_code": "DXB",
+                  "iata_country_code": "AE",
+                  "id": "arp_dxb_ae",
+                  "name": "Dubai International Airport",
+                  "latitude": 25.252987,
+                  "longitude": 55.365035,
+                  "icao_code": "OMDB",
+                  "time_zone": "Asia/Dubai",
+                  "city_name": "Dubai",
+                  "iata_city_code": "DXB",
+                  "type": "airport",
+                  "city": {
+                    "iata_code": "DXB",
+                    "iata_country_code": "AE",
+                    "id": "cit_dxb_ae",
+                    "name": "Dubai",
+                    "latitude": null,
+                    "longitude": null,
+                    "icao_code": null,
+                    "time_zone": null,
+                    "city_name": null,
+                    "iata_city_code": "DXB",
+                    "type": "city"
+                  }
+                }
+              }
+            ]
+          }
+        ],
+        "passengers": [
+          {
+            "id": "pas_0000BDaR4ntvuvKgWWP7cA",
+            "type": "adult",
+            "fare_type": null,
+            "age": null,
+            "given_name": null,
+            "family_name": null,
+            "loyalty_programme_accounts": []
+          }
+        ],
+        "available_services": null,
+        "payment_requirements": {
+          "requires_instant_payment": false,
+          "payment_required_by": "2026-12-21T20:23:22Z",
+          "price_guarantee_expires_at": "2026-12-20T20:23:22Z"
+        },
+        "intended_services": null,
+        "available_airline_credit_ids": []
+      },
+      {
+        "created_at": "2026-12-18T20:23:22.745218Z",
+        "updated_at": "2026-12-18T20:23:22.745218Z",
+        "id": "off_035H0cnoez3e78e8GVw53I",
+        "live_mode": false,
+        "expires_at": "2026-12-18T20:53:22.745225Z",
+        "supported_loyalty_programmes": [],
+        "base_amount": "192.31",
+        "intended_base_amount": "192.31",
+        "base_currency": "USD",
+        "tax_amount": "34.61",
+        "tax_currency": "USD",
+        "total_amount": "226.92",
+        "intended_total_amount": "226.92",
+        "total_currency": "USD",
+        "total_emissions_kg": "753",
+        "passenger_identity_documents_required": false,
+        "supported_passenger_identity_document_types": [
+          "passport",
+          "known_traveler_number",
+          "passenger_redress_number"
+        ],
+        "partial": false,
+        "private_fares": [],
+        "conditions": {
+          "change_before_departure": {
+            "allowed": true,
+            "penalty_amount": "40.00",
+            "penalty_currency": "USD"
+          },
+          "refund_before_departure": {
+            "allowed": false,
+            "penalty_amount": null,
+            "penalty_currency": null
+          }
+        },
+        "owner": {
+          "conditions_of_carriage_url": "https://www.iberia.com/gb/bills/conditions/",
+          "iata_code": "IB",
+          "id": "arl_00009VME7DCOaPRQvNhcMu",
+          "logo_lockup_url": "https://assets.duffel.com/img/airlines/for-light-background/full-color-lockup/IB.svg",
+          "logo_symbol_url": "https://assets.duffel.com/img/airlines/for-light-background/full-color-logo/IB.svg",
+          "name": "Iberia"
+        },
+        "slices": [
+          {
+            "id": "sli_0000BDaR4o0JXCR8qJODYa",
+            "duration": "PT8H29M",
+            "destination_type": "airport",
+            "origin_type": "airport",
+            "fare_brand_name": "Basic",
+            "ngs_shelf": 1,
+            "conditions": {
+              "change_before_departure": {
+                "allowed": true,
+                "penalty_amount": "40.00",
+                "penalty_currency": "USD"
+              },
+              "advance_seat_selection": null,
+              "priority_boarding": null,
+              "priority_check_in": null
+            },
+            "comparison_key": "Bh/rEA==",
+            "origin": {
+              "iata_code": "LHR",
+              "iata_country_code": "GB",
+              "id": "arp_lhr_gb",
+              "name": "Heathrow Airport",
+              "latitude": 51.470311,
+              "longitude": -0.458118,
+              "icao_code": "EGLL",
+              "time_zone": "Europe/London",
+              "city_name": "London",
+              "iata_city_code": "LON",
+              "type": "airport",
+              "city": {
+                "iata_code": "LON",
+                "iata_country_code": "GB",
+                "id": "cit_lon_gb",
+                "name": "London",
+                "latitude": null,
+                "longitude": null,
+                "icao_code": null,
+                "time_zone": null,
+                "city_name": null,
+                "iata_city_code": "LON",
+                "type": "city"
+              }
+            },
+            "destination": {
+              "iata_code": "DXB",
+              "iata_country_code": "AE",
+              "id": "arp_dxb_ae",
+              "name": "Dubai International Airport",
+              "latitude": 25.252987,
+              "longitude": 55.365035,
+              "icao_code": "OMDB",
+              "time_zone": "Asia/Dubai",
+              "city_name": "Dubai",
+              "iata_city_code": "DXB",
+              "type": "airport",
+              "city": {
+                "iata_code": "DXB",
+                "iata_country_code": "AE",
+                "id": "cit_dxb_ae",
+                "name": "Dubai",
+                "latitude": null,
+                "longitude": null,
+                "icao_code": null,
+                "time_zone": null,
+                "city_name": null,
+                "iata_city_code": "DXB",
+                "type": "city"
+              }
+            },
+            "segments": [
+              {
+                "id": "seg_0000BDaR4o0JXCR8qJODYW",
+                "arriving_at": "2027-01-17T14:50:00",
+                "departing_at": "2027-01-17T12:23:00",
+                "destination_terminal": "1",
+                "distance": "654.252092785058",
+                "duration": "PT1H27M",
+                "marketing_carrier_flight_number": "3167",
+                "operating_carrier_flight_number": "3167",
+                "origin_terminal": "2",
+                "media": [],
+                "passengers": [
+                  {
+                    "passenger_id": "pas_0000BDaR4ntvuvKgWWP7cA",
+                    "cabin_class": "economy",
+                    "cabin_class_marketing_name": "Economy",
+                    "fare_basis_code": "Y20LGTN2",
+                    "baggages": [
+                      {
+                        "type": "checked",
+                        "quantity": 1
+                      },
+                      {
+                        "type": "carry_on",
+                        "quantity": 1
+                      }
+                    ],
+                    "cabin": {
+                      "marketing_name": "Economy",
+                      "name": "economy",
+                      "amenities": {
+                        "wifi": {
+                          "available": true,
+                          "cost": "paid"
+                        },
+                        "seat": {
+                          "type": null,
+                          "legroom": "n/a",
+                          "pitch": "30"
+                        },
+                        "power": {
+                          "available": true
+                        }
+                      }
+                    }
+                  }
+                ],
+                "stops": [],
+                "aircraft": null,
+                "marketing_carrier": {
+                  "conditions_of_carriage_url": "https://www.iberia.com/gb/bills/conditions/",
+                  "iata_code": "IB",
+                  "id": "arl_00009VME7DCOaPRQvNhcMu",
+                  "logo_lockup_url": "https://assets.duffel.com/img/airlines/for-light-background/full-color-lockup/IB.svg",
+                  "logo_symbol_url": "https://assets.duffel.com/img/airlines/for-light-background/full-color-logo/IB.svg",
+                  "name": "Iberia"
+                },
+                "operating_carrier": {
+                  "conditions_of_carriage_url": "https://www.iberia.com/gb/bills/conditions/",
+                  "iata_code": "IB",
+                  "id": "arl_00009VME7DCOaPRQvNhcMu",
+                  "logo_lockup_url": "https://assets.duffel.com/img/airlines/for-light-background/full-color-lockup/IB.svg",
+                  "logo_symbol_url": "https://assets.duffel.com/img/airlines/for-light-background/full-color-logo/IB.svg",
+                  "name": "Iberia"
+                },
+                "origin": {
+                  "iata_code": "LHR",
+                  "iata_country_code": "GB",
+                  "id": "arp_lhr_gb",
+                  "name": "Heathrow Airport",
+                  "latitude": 51.470311,
+                  "longitude": -0.458118,
+                  "icao_code": "EGLL",
+                  "time_zone": "Europe/London",
+                  "city_name": "London",
+                  "iata_city_code": "LON",
+                  "type": "airport",
+                  "city": {
+                    "iata_code": "LON",
+                    "iata_country_code": "GB",
+                    "id": "cit_lon_gb",
+                    "name": "London",
+                    "latitude": null,
+                    "longitude": null,
+                    "icao_code": null,
+                    "time_zone": null,
+                    "city_name": null,
+                    "iata_city_code": "LON",
+                    "type": "city"
+                  }
+                },
+                "destination": {
+                  "iata_code": "FRA",
+                  "iata_country_code": "DE",
+                  "id": "arp_fra_de",
+                  "name": "Frankfurt am Main Airport",
+                  "latitude": 50.034866,
+                  "longitude": 8.567755,
+                  "icao_code": "EDDF",
+                  "time_zone": "Europe/Berlin",
+                  "city_name": "Frankfurt",
+                  "iata_city_code": "FRA",
+                  "type": "airport",
+                  "city": {
+                    "iata_code": "FRA",
+                    "iata_country_code": "DE",
+                    "id": "cit_fra_de",
+                    "name": "Frankfurt",
+                    "latitude": null,
+                    "longitude": null,
+                    "icao_code": null,
+                    "time_zone": null,
+                    "city_name": null,
+                    "iata_city_code": "FRA",
+                    "type": "city"
+                  }
+                }
+              },
+              {
+                "id": "seg_0000BDaR4o0JXCR8qJODYZ",
+                "arriving_at": "2027-01-18T01:37:00",
+                "departing_at": "2027-01-17T15:35:00",
+                "destination_terminal": "1",
+                "distance": "4843.482482318047",
+                "duration": "PT7H2M",
+                "marketing_carrier_flight_number": "3167",
+                "operating_carrier_flight_number": "3167",
+                "origin_terminal": "2",
+                "media": [],
+                "passengers": [
+                  {
+                    "passenger_id": "pas_0000BDaR4ntvuvKgWWP7cA",
+                    "cabin_class": "economy",
+                    "cabin_class_marketing_name": "Economy",
+                    "fare_basis_code": "Y20LGTN2",
+                    "baggages": [
+                      {
+                        "type": "checked",
+                        "quantity": 1
+                      },
+                      {
+                        "type": "carry_on",
+                        "quantity": 1
+                      }
+                    ],
+                    "cabin": {
+                      "marketing_name": "Economy",
+                      "name": "economy",
+                      "amenities": {
+                        "wifi": {
+                          "available": true,
+                          "cost": "paid"
+                        },
+                        "seat": {
+                          "type": null,
+                          "legroom": "n/a",
+                          "pitch": "30"
+                        },
+                        "power": {
+                          "available": true
+                        }
+                      }
+                    }
+                  }
+                ],
+                "stops": [],
+                "aircraft": null,
+                "marketing_carrier": {
+                  "conditions_of_carriage_url": "https://www.iberia.com/gb/bills/conditions/",
+                  "iata_code": "IB",
+                  "id": "arl_00009VME7DCOaPRQvNhcMu",
+                  "logo_lockup_url": "https://assets.duffel.com/img/airlines/for-light-background/full-color-lockup/IB.svg",
+                  "logo_symbol_url": "https://assets.duffel.com/img/airlines/for-light-background/full-color-logo/IB.svg",
+                  "name": "Iberia"
+                },
+                "operating_carrier": {
+                  "conditions_of_carriage_url": "https://www.iberia.com/gb/bills/conditions/",
+                  "iata_code": "IB",
+                  "id": "arl_00009VME7DCOaPRQvNhcMu",
+                  "logo_lockup_url": "https://assets.duffel.com/img/airlines/for-light-background/full-color-lockup/IB.svg",
+                  "logo_symbol_url": "https://assets.duffel.com/img/airlines/for-light-background/full-color-logo/IB.svg",
+                  "name": "Iberia"
+                },
+                "origin": {
+                  "iata_code": "FRA",
+                  "iata_country_code": "DE",
+                  "id": "arp_fra_de",
+                  "name": "Frankfurt am Main Airport",
+                  "latitude": 50.034866,
+                  "longitude": 8.567755,
+                  "icao_code": "EDDF",
+                  "time_zone": "Europe/Berlin",
+                  "city_name": "Frankfurt",
+                  "iata_city_code": "FRA",
+                  "type": "airport",
+                  "city": {
+                    "iata_code": "FRA",
+                    "iata_country_code": "DE",
+                    "id": "cit_fra_de",
+                    "name": "Frankfurt",
+                    "latitude": null,
+                    "longitude": null,
+                    "icao_code": null,
+                    "time_zone": null,
+                    "city_name": null,
+                    "iata_city_code": "FRA",
+                    "type": "city"
+                  }
+                },
+                "destination": {
+                  "iata_code": "DXB",
+                  "iata_country_code": "AE",
+                  "id": "arp_dxb_ae",
+                  "name": "Dubai International Airport",
+                  "latitude": 25.252987,
+                  "longitude": 55.365035,
+                  "icao_code": "OMDB",
+                  "time_zone": "Asia/Dubai",
+                  "city_name": "Dubai",
+                  "iata_city_code": "DXB",
+                  "type": "airport",
+                  "city": {
+                    "iata_code": "DXB",
+                    "iata_country_code": "AE",
+                    "id": "cit_dxb_ae",
+                    "name": "Dubai",
+                    "latitude": null,
+                    "longitude": null,
+                    "icao_code": null,
+                    "time_zone": null,
+                    "city_name": null,
+                    "iata_city_code": "DXB",
+                    "type": "city"
+                  }
+                }
+              }
+            ]
+          }
+        ],
+        "passengers": [
+          {
+            "id": "pas_0000BDaR4ntvuvKgWWP7cA",
+            "type": "adult",
+            "fare_type": null,
+            "age": null,
+            "given_name": null,
+            "family_name": null,
+            "loyalty_programme_accounts": []
+          }
+        ],
+        "available_services": null,
+        "payment_requirements": {
+          "requires_instant_payment": false,
+          "payment_required_by": "2026-12-21T20:23:22Z",
+          "price_guarantee_expires_at": "2026-12-20T20:23:22Z"
+        },
+        "intended_services": null,
+        "available_airline_credit_ids": []
+      }
+    ],
+    "cabin_class": "economy",
+    "slices": [
+      {
+        "origin_type": "airport",
+        "destination_type": "city",
+        "departure_date": "2027-01-17",
+        "destination": {
+          "icao_code": null,
+          "city_name": null,
+          "iata_country_code": "AE",
+          "airports": [
+            {
+              "icao_code": null,
+              "city_name": "Dubai",
+              "iata_country_code": "AE",
+              "iata_city_code": "DXB",
+              "iata_code": "DCG",
+              "latitude": 25.242552,
+              "longitude": 55.33081,
+              "time_zone": "Asia/Dubai",
+              "type": "airport",
+              "name": "Dubai Creek Seaplane Base Airport",
+              "id": "arp_dcg_ae"
+            },
+            {
+              "icao_code": null,
+              "city_name": "Dubai",
+              "iata_country_code": "AE",
+              "iata_city_code": "DXB",
+              "iata_code": "DJH",
+              "latitude": 24.989677,
+              "longitude": 55.023138,
+              "time_zone": "Asia/Dubai",
+              "type": "airport",
+              "name": "Jebel Ali Seaplane Base Airport",
+              "id": "arp_djh_ae"
+            },
+            {
+              "icao_code": "OMDW",
+              "city_name": "Dubai",
+              "iata_country_code": "AE",
+              "iata_city_code": "DXB",
+              "iata_code": "DWC",
+              "latitude": 24.89344,
+              "longitude": 55.143777,
+              "time_zone": "Asia/Dubai",
+              "type": "airport",
+              "name": "Al Maktoum International Airport",
+              "id": "arp_dwc_ae"
+            },
+            {
+              "icao_code": "OMDB",
+              "city_name": "Dubai",
+              "iata_country_code": "AE",
+              "iata_city_code": "DXB",
+              "iata_code": "DXB",
+              "latitude": 25.252987,
+              "longitude": 55.365035,
+              "time_zone": "Asia/Dubai",
+              "type": "airport",
+              "name": "Dubai International Airport",
+              "id": "arp_dxb_ae"
+            },
+            {
+              "icao_code": "OMDM",
+              "city_name": "Dubai",
+              "iata_country_code": "AE",
+              "iata_city_code": "DXB",
+              "iata_code": "NHD",
+              "latitude": 25.0268,
+              "longitude": 55.366199,
+              "time_zone": "Asia/Dubai",
+              "type": "airport",
+              "name": "Al Minhad Air Base",
+              "id": "arp_nhd_ae"
+            }
+          ],
+          "iata_city_code": "DXB",
+          "iata_code": "DXB",
+          "latitude": null,
+          "longitude": null,
+          "time_zone": null,
+          "type": "city",
+          "name": "Dubai",
+          "id": "cit_dxb_ae"
+        },
+        "origin": {
+          "icao_code": "EGLL",
+          "city_name": "London",
+          "iata_country_code": "GB",
+          "iata_city_code": "LON",
+          "iata_code": "LHR",
+          "latitude": 51.470311,
+          "longitude": -0.458118,
+          "city": {
+            "icao_code": null,
+            "city_name": null,
+            "iata_country_code": "GB",
+            "iata_city_code": "LON",
+            "iata_code": "LON",
+            "latitude": null,
+            "longitude": null,
+            "time_zone": null,
+            "type": "city",
+            "name": "London",
+            "id": "cit_lon_gb"
+          },
+          "time_zone": "Europe/London",
+          "type": "airport",
+          "name": "Heathrow Airport",
+          "id": "arp_lhr_gb"
+        }
+      }
+    ],
+    "created_at": "2026-12-18T20:23:22.727917Z",
+    "passengers": [
+      {
+        "loyalty_programme_accounts": [],
+        "fare_type": null,
+        "family_name": null,
+        "given_name": null,
+        "user_id": null,
+        "age": null,
+        "type": "adult",
+        "id": "pas_0000BDaR4ntvuvKgWWP7cA"
+      }
+    ],
+    "live_mode": false,
+    "id": "orq_0000BDaR4ntvuvKgWWP7c6"
+  }
+}

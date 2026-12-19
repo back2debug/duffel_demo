@@ -1,0 +1,15 @@
+{
+  "errors": [
+    {
+      "documentation_url": "https://duffel.com/docs/api/overview/response-handling",
+      "title": "Insufficient balance",
+      "type": "invalid_state_error",
+      "message": "The wallet has insufficient balance for this operation.",
+      "code": "insufficient_balance"
+    }
+  ],
+  "meta": {
+    "request_id": "GPJyzA8bG247HX4AebUH",
+    "status": 422
+  }
+}

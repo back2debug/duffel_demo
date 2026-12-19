@@ -1,0 +1,102 @@
+{
+  "data": {
+    "id": "orq_0000AT1testOfferRequest",
+    "live_mode": false,
+    "cabin_class": "economy",
+    "created_at": "2027-03-10T12:00:00.000000Z",
+    "slices": [
+      {
+        "origin": { "type": "airport", "iata_code": "LHR", "name": "Heathrow Airport", "time_zone": "Europe/London" },
+        "destination": { "type": "airport", "iata_code": "JFK", "name": "John F. Kennedy International Airport", "time_zone": "America/New_York" },
+        "departure_date": "2027-04-01"
+      }
+    ],
+    "passengers": [
+      { "id": "pas_0000AT1testPassengerA", "type": "adult" },
+      { "id": "pas_0000AT1testPassengerB", "type": "adult" }
+    ],
+    "offers": [
+      {
+        "id": "off_0000AT1testDirectOffer",
+        "live_mode": false,
+        "total_amount": "524.10",
+        "total_currency": "USD",
+        "base_amount": "430.00",
+        "tax_amount": "94.10",
+        "expires_at": "2027-03-10T12:30:00.000000Z",
+        "owner": { "id": "arl_00009VME7DAGiJjwomhv32", "name": "Duffel Airways", "iata_code": "ZZ" },
+        "passengers": [
+          { "id": "pas_0000AT1testPassengerA", "type": "adult" },
+          { "id": "pas_0000AT1testPassengerB", "type": "adult" }
+        ],
+        "slices": [
+          {
+            "id": "sli_0000AT1testSliceDirect",
+            "origin": { "type": "airport", "iata_code": "LHR", "time_zone": "Europe/London" },
+            "destination": { "type": "airport", "iata_code": "JFK", "time_zone": "America/New_York" },
+            "duration": "PT7H45M",
+            "segments": [
+              {
+                "id": "seg_0000AT1testSegment1",
+                "departing_at": "2027-04-01T09:15:00",
+                "arriving_at": "2027-04-01T12:00:00",
+                "duration": "PT7H45M",
+                "origin": { "iata_code": "LHR" },
+                "destination": { "iata_code": "JFK" },
+                "marketing_carrier": { "name": "Duffel Airways", "iata_code": "ZZ" },
+                "marketing_carrier_flight_number": "0101",
+                "operating_carrier": { "name": "Duffel Airways", "iata_code": "ZZ" },
+                "operating_carrier_flight_number": "0101",
+                "passengers": [
+                  { "passenger_id": "pas_0000AT1testPassengerA", "cabin_class": "economy", "baggages": [] },
+                  { "passenger_id": "pas_0000AT1testPassengerB", "cabin_class": "economy", "baggages": [] }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "off_0000AT1testConnectOffer",
+        "live_mode": false,
+        "total_amount": "388.42",
+        "total_currency": "USD",
+        "expires_at": "2027-03-10T12:30:00.000000Z",
+        "owner": { "name": "Duffel Airways", "iata_code": "ZZ" },
+        "passengers": [
+          { "id": "pas_0000AT1testPassengerA", "type": "adult" },
+          { "id": "pas_0000AT1testPassengerB", "type": "adult" }
+        ],
+        "slices": [
+          {
+            "origin": { "iata_code": "LHR" },
+            "destination": { "iata_code": "JFK" },
+            "duration": "P1DT1H5M",
+            "segments": [
+              {
+                "departing_at": "2027-04-01T18:40:00",
+                "arriving_at": "2027-04-01T21:05:00",
+                "origin": { "iata_code": "LHR" },
+                "destination": { "iata_code": "KEF" },
+                "marketing_carrier": { "name": "Duffel Airways", "iata_code": "ZZ" },
+                "marketing_carrier_flight_number": "0420",
+                "operating_carrier": { "name": "Partner Test Air", "iata_code": "ZY" },
+                "passengers": [{ "passenger_id": "pas_0000AT1testPassengerA", "cabin_class": "economy" }]
+              },
+              {
+                "departing_at": "2027-04-02T13:00:00",
+                "arriving_at": "2027-04-02T14:45:00",
+                "origin": { "iata_code": "KEF" },
+                "destination": { "iata_code": "JFK" },
+                "marketing_carrier": { "name": "Duffel Airways", "iata_code": "ZZ" },
+                "marketing_carrier_flight_number": "0421",
+                "operating_carrier": { "name": "Duffel Airways", "iata_code": "ZZ" },
+                "passengers": [{ "passenger_id": "pas_0000AT1testPassengerA", "cabin_class": "economy" }]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

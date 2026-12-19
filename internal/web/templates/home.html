@@ -1,0 +1,28 @@
+{{define "title"}}Search flights{{end}}
+{{define "content"}}
+<h1>Search flights</h1>
+{{template "problems" .Problems}}
+<form method="get" action="/search" class="search">
+  <label>From <input name="origin" value="{{.Form.Origin}}" required minlength="3" maxlength="3" pattern="[A-Za-z]{3}" placeholder="LHR" autocapitalize="characters"></label>
+  <label>To <input name="destination" value="{{.Form.Destination}}" required minlength="3" maxlength="3" pattern="[A-Za-z]{3}" placeholder="JFK" autocapitalize="characters"></label>
+  <label>Departure date <input type="date" name="departure_date" value="{{.Form.DepartureDate}}" min="{{.Today}}" required></label>
+  <label>Departure time
+    <select name="departure_time">
+      {{range .Times}}<option value="{{.Value}}"{{if eq .Value $.Form.DepartureTime}} selected{{end}}>{{.Label}}</option>{{end}}
+    </select>
+  </label>
+  <label>Return date (optional) <input type="date" name="return_date" value="{{.Form.ReturnDate}}" min="{{.Today}}"></label>
+  <label>Return time
+    <select name="return_time">
+      {{range .Times}}<option value="{{.Value}}"{{if eq .Value $.Form.ReturnTime}} selected{{end}}>{{.Label}}</option>{{end}}
+    </select>
+  </label>
+  <label>Adults <input type="number" name="adults" value="{{.Form.Adults}}" min="1" max="9" required></label>
+  <label>Cabin
+    <select name="cabin">
+      {{range .Cabins}}<option value="{{.Value}}"{{if eq .Value $.Form.Cabin}} selected{{end}}>{{.Label}}</option>{{end}}
+    </select>
+  </label>
+  <button type="submit">Search</button>
+</form>
+{{end}}

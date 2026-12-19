@@ -1,0 +1,26 @@
+{{define "title"}}Booking confirmed{{end}}
+{{define "content"}}
+<h1>Booking confirmed</h1>
+<section class="card">
+  <p class="reference">Booking reference <strong>{{.Reference}}</strong></p>
+  <p class="small">Order ID {{.OrderID}}</p>
+  {{range .Slices}}{{template "slice" .}}{{end}}
+  <h2>Passengers</h2>
+  <ul>{{range .Passengers}}<li>{{.}}</li>{{end}}</ul>
+  <h2>Seats</h2>
+  {{if .Seats}}<ul>{{range .Seats}}<li>{{.}}</li>{{end}}</ul>{{else}}<p>None chosen.</p>{{end}}
+  <h2>Extra bags</h2>
+  {{if .Bags}}
+  <ul>{{range .Bags}}<li>{{.Quantity}} × {{.Label}} for {{.For}}, {{.Flights}}: {{.Price}}</li>{{end}}</ul>
+  {{else}}
+  <p>None added.</p>
+  {{end}}
+  <p class="price">Total paid {{.Price}}</p>
+  {{if .Taxes}}
+  <table class="summary taxes">
+    {{range .Taxes}}{{template "summary-row" .}}{{end}}
+  </table>
+  {{end}}
+</section>
+<p><a href="/">Search again</a></p>
+{{end}}

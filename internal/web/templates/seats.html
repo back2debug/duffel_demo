@@ -1,0 +1,86 @@
+{{define "title"}}Choose seats{{end}}
+{{define "content"}}
+<h1>Choose seats</h1>
+<section class="card">
+  <p><strong>{{.Offer.Airline}}</strong> · {{.Offer.Cabin}}</p>
+  {{range .Offer.Slices}}{{template "slice" .}}{{end}}
+</section>
+
+{{if .Notice}}<div class="notice" role="alert">{{.Notice}}</div>{{end}}
+{{template "problems" .Problems}}
+<form method="post" action="/book">
+  {{range .Hidden}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">
+  {{end}}<input type="hidden" name="shown_amount" value="{{.ShownTotal}}">
+  <input type="hidden" name="shown_currency" value="{{.Currency}}">
+
+  <p>Seats are optional. Choose one for each person on each flight, or leave “No seat” selected. Prices are in {{.Currency}}.</p>
+
+  {{range .Flights}}
+  <section class="flight-seats">
+    <h2>{{.Title}}</h2>
+    {{if .HasMap}}
+      <ul class="seat-key">
+        <li><span class="key seat-free"></span> Available</li>
+        <li><span class="key seat-taken"></span> Taken</li>
+        <li><span class="key">EXIT</span> Exit row</li>
+        <li><span class="key">WC</span> Lavatory</li>
+        <li><span class="key">G</span> Galley</li>
+        <li><span class="key">B</span> Bassinet</li>
+      </ul>
+      {{range .Pickers}}
+      <fieldset class="seat-picker">
+        <legend>{{.Legend}}</legend>
+        <label class="skip"><input type="radio" name="{{.Field}}" value=""{{if .Skip}} checked{{end}}> No seat (skip)</label>
+        {{$field := .Field}}
+        {{range .Cabins}}
+        <p class="small">{{.Label}} · front of the plane at the top</p>
+        <div class="seat-map">
+          {{range .Rows}}
+          <div class="seat-row">
+            {{range .}}
+            <div class="seat-section">
+              {{range .}}
+                {{if eq .Kind "seat"}}
+                  {{if .Available}}
+                  <label class="seat seat-free"><input type="radio" name="{{$field}}" value="{{.Designator}}"{{if .Checked}} checked{{end}}>
+                    <span class="d">{{.Designator}}{{if .Notes}}<sup>{{.Notes}}</sup>{{end}}</span><span class="p">{{.Price}}</span></label>
+                  {{else}}
+                  <span class="seat seat-taken" title="{{.Designator}}: taken"><span class="d">{{.Designator}}</span><span class="p">taken</span></span>
+                  {{end}}
+                {{else if eq .Kind "exit_row"}}<span class="cell facility">EXIT</span>
+                {{else if eq .Kind "lavatory"}}<span class="cell facility" title="Lavatory">WC</span>
+                {{else if eq .Kind "galley"}}<span class="cell facility" title="Galley">G</span>
+                {{else if eq .Kind "bassinet"}}<span class="cell facility" title="Bassinet">B</span>
+                {{else}}<span class="cell"></span>
+                {{end}}
+              {{end}}
+            </div>
+            {{end}}
+          </div>
+          {{end}}
+        </div>
+        {{end}}
+      </fieldset>
+      {{end}}
+      {{if .Disclosures}}
+      <ol class="disclosures small">{{range .Disclosures}}<li value="{{.N}}">{{.Text}}</li>{{end}}</ol>
+      {{end}}
+    {{else}}
+      <p>Seat selection isn't available for this flight. The airline will assign seats; you can still book.</p>
+    {{end}}
+  </section>
+  {{end}}
+
+  <h2>Price</h2>
+  <table class="summary">
+    {{range .Summary}}{{template "summary-row" .}}{{end}}
+  </table>
+  <p class="small">Changed a seat? Press “Update total” to see the new price.</p>
+
+  <div class="actions">
+    <button type="submit" name="action" value="back" class="secondary" formnovalidate>Back to passengers</button>
+    <button type="submit" name="action" value="seat_review" class="secondary">Update total</button>
+    <button type="submit" name="action" value="book">Book and pay {{.Total}}</button>
+  </div>
+</form>
+{{end}}

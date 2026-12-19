@@ -1,0 +1,16 @@
+{
+  "errors": [
+    {
+      "documentation_url": "https://duffel.com/docs/api/overview/response-handling",
+      "source": "duffel_airways",
+      "title": "Unexpected Airline Error",
+      "type": "airline_error",
+      "message": "The airline returned an unrecognised error. Contact support for assistance.",
+      "code": "airline_unknown"
+    }
+  ],
+  "meta": {
+    "request_id": "GPJyy-NlkIbtFSYAiFuC",
+    "status": 502
+  }
+}

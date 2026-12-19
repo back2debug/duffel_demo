@@ -1,0 +1,89 @@
+{
+  "data": {
+    "id": "ord_0000AT7fakeOrder",
+    "booking_reference": "FAKE01",
+    "type": "instant",
+    "live_mode": false,
+    "offer_id": "off_0000AT1testDirectOffer",
+    "total_amount": "524.10",
+    "total_currency": "USD",
+    "created_at": "2027-03-10T12:05:00.000000Z",
+    "passengers": [
+      {
+        "id": "pas_0000AT1testPassengerA",
+        "type": "adult",
+        "title": "ms",
+        "given_name": "Test",
+        "family_name": "Traveler",
+        "born_on": "1990-01-01",
+        "gender": "f",
+        "email": "test@example.com",
+        "phone_number": "+442080160508"
+      },
+      {
+        "id": "pas_0000AT1testPassengerB",
+        "type": "adult",
+        "title": "ms",
+        "given_name": "Test",
+        "family_name": "Traveler",
+        "born_on": "1990-01-01",
+        "gender": "f",
+        "email": "test@example.com",
+        "phone_number": "+442080160508"
+      }
+    ],
+    "slices": [
+      {
+        "id": "sli_0000AT1testSliceDirect",
+        "origin": {
+          "type": "airport",
+          "iata_code": "LHR",
+          "time_zone": "Europe/London"
+        },
+        "destination": {
+          "type": "airport",
+          "iata_code": "JFK",
+          "time_zone": "America/New_York"
+        },
+        "duration": "PT7H45M",
+        "segments": [
+          {
+            "id": "seg_0000AT1testSegment1",
+            "departing_at": "2027-04-01T09:15:00",
+            "arriving_at": "2027-04-01T12:00:00",
+            "duration": "PT7H45M",
+            "origin": {
+              "iata_code": "LHR"
+            },
+            "destination": {
+              "iata_code": "JFK"
+            },
+            "marketing_carrier": {
+              "name": "Duffel Airways",
+              "iata_code": "ZZ"
+            },
+            "marketing_carrier_flight_number": "0101",
+            "operating_carrier": {
+              "name": "Duffel Airways",
+              "iata_code": "ZZ"
+            },
+            "operating_carrier_flight_number": "0101",
+            "passengers": [
+              {
+                "passenger_id": "pas_0000AT1testPassengerA",
+                "cabin_class": "economy",
+                "baggages": []
+              },
+              {
+                "passenger_id": "pas_0000AT1testPassengerB",
+                "cabin_class": "economy",
+                "baggages": []
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "services": []
+  }
+}
