@@ -2,6 +2,16 @@
 
 A small local flight booking site built on [Duffel's](https://duffel.com) test mode. You can search flights, pick extra bags and seats, and book. It uses only Go's standard library.
 
+## Screenshots
+
+Search results, the seat map, and a confirmed booking with seats, a bag and the tax breakdown. The tax names come from Duffel's test data.
+
+![Search results](docs/screenshots/results.png)
+
+![Choosing seats](docs/screenshots/seats.png)
+
+![Booking confirmed](docs/screenshots/confirmation.png)
+
 ## Requirements
 
 - Go 1.25 or newer
