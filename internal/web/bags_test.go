@@ -80,13 +80,63 @@ func TestNoExtraBagsStillBooks(t *testing.T) {
 	}
 }
 
-// addUSD adds two decimal strings with the app's own exact maths.
-func addUSD(t *testing.T, a, b string) string {
-	t.Helper()
-	sum, err := flights.Total(flights.Offer{TotalAmount: a, TotalCurrency: "USD",
-		Bags: []flights.BagOption{{ID: "x", Amount: b, Currency: "USD", MaxQuantity: 1}}}, []flights.BagSelection{{ID: "x", Quantity: 1}}, nil)
+// poundBags prices the fake's bags in another currency.
+type poundBags struct{ *fake.Provider }
+
+func (p poundBags) GetOffer(ctx context.Context, id string) (flights.Offer, error) {
+	o, err := p.Provider.GetOffer(ctx, id)
+	o.Bags = append([]flights.BagOption(nil), o.Bags...)
+	for i := range o.Bags {
+		o.Bags[i].Currency = "GBP"
+	}
+	return o, err
+}
+
+// A bag that can't be priced is reported as a bag, leaves the chosen seat
+// alone, and doesn't use up the form.
+func TestBagInAnotherCurrencyKeepsSeat(t *testing.T) {
+	now := func() time.Time { return testToday.Add(12 * time.Hour) }
+	site, err := New(poundBags{fake.New(now)}, slog.New(slog.DiscardHandler), now, false)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return sum
+	ts := httptest.NewServer(site.Handler())
+	defer ts.Close()
+
+	_, body := get(t, ts, twoAdultsQS)
+	_, offerPage := get(t, ts, "/offers/"+allOffers.FindStringSubmatch(body)[1])
+	form := bookingForm(t, offerPage, 2)
+	form.Set("action", "seats")
+	_, page := postForm(t, ts, form)
+	g := groups(page)[0]
+	seat := map[string]string{g: freeSeats(page)[g][0]}
+
+	withBag := seatForm(page, "book", seat)
+	withBag.Set(bagSelect.FindStringSubmatch(offerPage)[1], "1")
+	resp, page := postForm(t, ts, withBag)
+	if resp.StatusCode != http.StatusBadRequest || !strings.Contains(page, "<h1>Choose seats</h1>") {
+		t.Fatalf("status %d, want the seat page again", resp.StatusCode)
+	}
+	if !strings.Contains(page, "a bag you chose is priced in a different currency") || strings.Contains(page, "seat you chose is priced") {
+		t.Error("the bag, and only the bag, should be named as the problem")
+	}
+	if !strings.Contains(page, "<td>Seat "+seat[g]+" for Passenger 1") {
+		t.Error("the seat was lost")
+	}
+
+	resp, page = postForm(t, ts, seatForm(page, "book", seat))
+	if resp.StatusCode != http.StatusOK || !strings.Contains(page, "Booking confirmed") {
+		t.Errorf("booking without the bag: status %d", resp.StatusCode)
+	}
+}
+
+// addUSD adds two decimal strings with the app's own exact maths.
+func addUSD(t *testing.T, a, b string) string {
+	t.Helper()
+	q, err := flights.NewQuote(flights.Offer{TotalAmount: a, TotalCurrency: "USD",
+		Bags: []flights.BagOption{{ID: "x", Amount: b, Currency: "USD", MaxQuantity: 1}}}, nil, []flights.BagSelection{{ID: "x", Quantity: 1}}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return q.Total
 }

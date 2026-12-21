@@ -178,18 +178,6 @@ func sortDisclosures(ds []disclosureView) {
 	sort.Slice(ds, func(i, j int) bool { return ds[i].N < ds[j].N })
 }
 
-// seatSummaryLines lists each chosen seat and its price.
-func seatSummaryLines(seats []flights.SeatChoice, services []flights.SeatService, l labels) []summaryLine {
-	var lines []summaryLine
-	for i, c := range seats {
-		lines = append(lines, summaryLine{
-			Label: fmt.Sprintf("Seat %s for %s, %s", c.Designator, l.passengers[c.PassengerID], l.segments[c.SegmentID]),
-			Price: formatMoney(services[i].Amount, services[i].Currency),
-		})
-	}
-	return lines
-}
-
 func bookedSeatLines(b flights.Booking) []string {
 	ids := make([]string, len(b.Passengers))
 	names := make([]string, len(b.Passengers))

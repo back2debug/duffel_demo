@@ -1,9 +1,11 @@
 package web
 
 import (
+	"errors"
 	"fmt"
 	"net/url"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -66,7 +68,7 @@ func readDraftForm(values url.Values) (f draftForm, problem string) {
 type bookingDraft struct {
 	Passengers []passengerForm // as typed, one per passenger on the offer
 	Bags       []flights.BagSelection
-	Seats      []flights.SeatChoice // as chosen; see checkSeats
+	Seats      []flights.SeatChoice // as chosen
 }
 
 // draft reads the customer's choices. Only fields for the offer's own
@@ -126,40 +128,66 @@ func (d bookingDraft) checkPassengers(offer flights.Offer, today time.Time) ([]f
 
 var designatorPattern = regexp.MustCompile(`^[0-9]{1,3}[A-Z]{1,2}$`)
 
-// checkSeats returns the chosen seats that can still be booked, and a
-// problem for each one that can't: it must be free for that passenger, and
-// no two passengers may share a seat on one flight. mapsDown means the maps
-// couldn't be loaded, so no seat can be checked and none is kept.
-func (d bookingDraft) checkSeats(offer flights.Offer, maps []flights.SeatMap, mapsDown bool) ([]flights.SeatChoice, []string) {
-	if len(d.Seats) == 0 {
-		return nil, nil
-	}
-	if mapsDown {
-		return nil, []string{"Your seats couldn't be checked, so none were added. Book without seats, or try again."}
-	}
-	l := d.labels(offer)
-	var ok []flights.SeatChoice
+// checkedDraft is a draft measured against a fresh offer and seat maps.
+type checkedDraft struct {
+	Draft    bookingDraft // only the bags and seats that can be booked
+	Quote    flights.Quote
+	Problems []string // one for each kind of bag, and each seat, left out
+}
+
+// check prices the draft and leaves out the bags and seats that can't be
+// booked. mapsDown means the seat maps couldn't be loaded, so no seat can be
+// checked and none is kept. It fails only if the offer can't be priced.
+func (d bookingDraft) check(offer flights.Offer, maps []flights.SeatMap, mapsDown bool) (checkedDraft, error) {
 	var problems []string
-	who := map[[2]string]string{} // segment, designator → passenger label
-	for _, c := range d.Seats {
-		flight, name := l.segments[c.SegmentID], l.passengers[c.PassengerID]
-		seat := [2]string{c.SegmentID, c.Designator}
-		if !designatorPattern.MatchString(c.Designator) {
-			problems = append(problems, fmt.Sprintf("%s: choose a seat from the map for %s.", flight, name))
-			continue
-		}
-		if other, dup := who[seat]; dup {
-			problems = append(problems, fmt.Sprintf("%s: %s and %s can't both have seat %s. Choose another seat for one of them.", flight, other, name, c.Designator))
-			continue
-		}
-		if _, err := flights.ResolveSeats(maps, []flights.SeatChoice{c}); err != nil {
-			problems = append(problems, fmt.Sprintf("%s: seat %s isn't available for %s. Choose another seat.", flight, c.Designator, name))
-			continue
-		}
-		who[seat] = name
-		ok = append(ok, c)
+	if mapsDown && len(d.Seats) > 0 {
+		d.Seats = nil
+		problems = append(problems, "Your seats couldn't be checked, so none were added. Book without seats, or try again.")
 	}
-	return ok, problems
+	q, err := flights.NewQuote(offer, maps, d.Bags, d.Seats)
+	if err != nil {
+		return checkedDraft{}, err
+	}
+
+	l := d.labels(offer)
+	for _, b := range q.RejectedBags {
+		if p := bagProblem(b); !slices.Contains(problems, p) {
+			problems = append(problems, p)
+		}
+	}
+	for _, s := range q.RejectedSeats {
+		problems = append(problems, seatProblem(s, l))
+	}
+
+	d.Bags, d.Seats = nil, nil
+	for _, b := range q.Bags {
+		d.Bags = append(d.Bags, flights.BagSelection{ID: b.Option.ID, Quantity: b.Quantity})
+	}
+	for _, s := range q.Seats {
+		d.Seats = append(d.Seats, s.SeatChoice)
+	}
+	return checkedDraft{Draft: d, Quote: q, Problems: problems}, nil
+}
+
+func bagProblem(b flights.RejectedBag) string {
+	if errors.Is(b.Reason, flights.ErrCurrencyMismatch) {
+		return "Extra bags: a bag you chose is priced in a different currency from the flight, so it can't be added."
+	}
+	return "Extra bags: that choice of bags can't be added."
+}
+
+func seatProblem(s flights.RejectedSeat, l labels) string {
+	flight, name := l.segments[s.SegmentID], l.passengers[s.PassengerID]
+	switch {
+	case !designatorPattern.MatchString(s.Designator):
+		return fmt.Sprintf("%s: choose a seat from the map for %s.", flight, name)
+	case errors.Is(s.Reason, flights.ErrSeatConflict):
+		return fmt.Sprintf("%s: %s and %s can't both have seat %s. Choose another seat for one of them.",
+			flight, l.passengers[s.ConflictWith], name, s.Designator)
+	case errors.Is(s.Reason, flights.ErrCurrencyMismatch):
+		return fmt.Sprintf("%s: seat %s for %s is priced in a different currency from the flight, so it can't be added.", flight, s.Designator, name)
+	}
+	return fmt.Sprintf("%s: seat %s isn't available for %s. Choose another seat.", flight, s.Designator, name)
 }
 
 // labels names the offer's flights, and its passengers as far as they've

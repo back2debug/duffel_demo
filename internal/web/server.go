@@ -160,17 +160,17 @@ func (s *Server) offer(w http.ResponseWriter, r *http.Request) {
 	notice := ""
 	q := r.URL.Query()
 	if seenAmount, seenCurrency := q.Get("shown_amount"), q.Get("shown_currency"); validAmount(seenAmount) && validCurrency(seenCurrency) {
-		if flights.CheckPrice(offer, nil, nil, seenAmount, seenCurrency) != nil {
+		if quote, err := flights.NewQuote(offer, nil, nil, nil); err == nil && !quote.Matches(seenAmount, seenCurrency) {
 			s.log.InfoContext(r.Context(), "price changed since search", "offer_id", offer.ID)
 			notice = fmt.Sprintf("The price has changed since your search, from %s to %s.",
 				formatMoney(seenAmount, seenCurrency), formatMoney(offer.TotalAmount, offer.TotalCurrency))
 		}
 	}
-	s.render(w, http.StatusOK, "offer.html", s.offerPage(offer, draftState{
+	s.renderOffer(w, r, http.StatusOK, offer, draftState{
 		Draft:  bookingDraft{Passengers: make([]passengerForm, len(offer.Passengers))},
 		Token:  s.tokens.issue(offer.ID),
 		Notice: notice,
-	}))
+	})
 }
 
 // book handles every submit of the booking form, from the passenger page and
@@ -217,14 +217,14 @@ func (s *Server) book(w http.ResponseWriter, r *http.Request) {
 	if form.Step == stepReview || form.Step == stepBack {
 		// Nothing is booked; the same token stays valid.
 		st.Problems = bagProblems
-		s.render(w, http.StatusOK, "offer.html", s.offerPage(offer, st))
+		s.renderOffer(w, r, http.StatusOK, offer, st)
 		return
 	}
 
 	passengers, problems := draft.checkPassengers(offer, s.today())
 	if problems = append(bagProblems, problems...); len(problems) > 0 {
 		st.Problems = problems
-		s.render(w, http.StatusBadRequest, "offer.html", s.offerPage(offer, st))
+		s.renderOffer(w, r, http.StatusBadRequest, offer, st)
 		return
 	}
 
@@ -233,14 +233,17 @@ func (s *Server) book(w http.ResponseWriter, r *http.Request) {
 		s.offerError(w, r, err)
 		return
 	}
-	st.Notice = mapsNotice
-	st.Draft.Seats, st.Problems = draft.checkSeats(offer, maps, mapsNotice != "")
-	if form.Step != stepBook {
-		s.renderSeats(w, http.StatusOK, offer, maps, st)
+	checked, err := draft.check(offer, maps, mapsNotice != "")
+	if err != nil {
+		s.offerError(w, r, err)
 		return
 	}
-	if len(st.Problems) > 0 {
-		s.renderSeats(w, http.StatusBadRequest, offer, maps, st)
+	if form.Step != stepBook {
+		s.renderSeats(w, http.StatusOK, offer, maps, checked, form.Token, mapsNotice)
+		return
+	}
+	if len(checked.Problems) > 0 {
+		s.renderSeats(w, http.StatusBadRequest, offer, maps, checked, form.Token, mapsNotice)
 		return
 	}
 
@@ -249,8 +252,8 @@ func (s *Server) book(w http.ResponseWriter, r *http.Request) {
 	req := flights.BookingRequest{
 		OfferID:          offerID,
 		Passengers:       passengers,
-		Bags:             st.Draft.Bags,
-		Seats:            st.Draft.Seats,
+		Bags:             checked.Draft.Bags,
+		Seats:            checked.Draft.Seats,
 		ExpectedAmount:   form.ShownAmount,
 		ExpectedCurrency: form.ShownCurrency,
 	}
@@ -267,7 +270,7 @@ func (s *Server) book(w http.ResponseWriter, r *http.Request) {
 		// A price moved, a seat was taken, or the choices changed after the
 		// total was shown. Show the seat page again with fresh data.
 		s.log.InfoContext(r.Context(), "total or seats changed before booking", "offer_id", offerID, "err", err)
-		s.reshowSeats(w, r, req, st, priceChanged)
+		s.reshowSeats(w, r, req, checked.Draft, priceChanged)
 		return
 	case errors.Is(err, flights.ErrCurrencyMismatch):
 		s.log.ErrorContext(r.Context(), "booking stopped: extra priced in another currency", "offer_id", offerID, "err", err)
@@ -327,50 +330,37 @@ func (s *Server) seatMaps(r *http.Request, offer flights.Offer) ([]flights.SeatM
 	return maps, "", nil
 }
 
-// renderSeats shows the seat page. The total includes the bags and the
-// seats chosen so far, which must have passed checkSeats.
-func (s *Server) renderSeats(w http.ResponseWriter, status int, offer flights.Offer, maps []flights.SeatMap, st draftState) {
-	d, problems := st.Draft, st.Problems
-	l := d.labels(offer)
-
-	services, err := flights.ResolveSeats(maps, d.Seats)
+// renderOffer shows the passenger page.
+func (s *Server) renderOffer(w http.ResponseWriter, r *http.Request, status int, offer flights.Offer, st draftState) {
+	page, err := newOfferPage(offer, st)
 	if err != nil {
-		d.Seats, services = nil, nil
+		s.offerError(w, r, err)
+		return
 	}
-	total, err := flights.Total(offer, d.Bags, services)
-	if err != nil {
-		problems = append(problems, "Seats: a seat you chose is priced in a different currency from the flight, so it can't be added.")
-		d.Seats, services = nil, nil
-		total, err = flights.Total(offer, d.Bags, nil)
-	}
-	if err != nil {
-		problems = append(problems, "Extra bags: "+bagProblem(err))
-		d.Bags = nil
-		total = offer.TotalAmount
-	}
+	s.render(w, status, "offer.html", page)
+}
 
-	// Seat lines go just above the total line.
-	summary := newSummary(offer, d.Bags, total)
-	totalLine := summary[len(summary)-1]
-	summary = append(summary[:len(summary)-1], seatSummaryLines(d.Seats, services, l)...)
-	summary = append(summary, totalLine)
-
+// renderSeats shows the seat page, with the quote for everything chosen so
+// far.
+func (s *Server) renderSeats(w http.ResponseWriter, status int, offer flights.Offer, maps []flights.SeatMap,
+	c checkedDraft, token, notice string) {
+	l := c.Draft.labels(offer)
 	s.render(w, status, "seats.html", seatPage{
 		Offer:    newOfferView(offer),
-		Hidden:   d.seatPageFields(offer, st.Token, total),
-		Flights:  newSeatFlights(offer, maps, d.Seats, l),
-		Summary:  summary,
-		Total:    formatMoney(total, offer.TotalCurrency),
-		Currency: offer.TotalCurrency,
-		Problems: problems,
-		Notice:   st.Notice,
+		Hidden:   c.Draft.seatPageFields(offer, token, c.Quote.Total),
+		Flights:  newSeatFlights(offer, maps, c.Draft.Seats, l),
+		Summary:  newSummary(offer, c.Quote, l),
+		Total:    formatMoney(c.Quote.Total, c.Quote.Currency),
+		Currency: c.Quote.Currency,
+		Problems: c.Problems,
+		Notice:   notice,
 	})
 }
 
 // reshowSeats is used when Book refuses because the total or a seat changed.
 // It fetches everything again, keeps the choices that are still possible,
 // and asks the customer to check and book again with a new form token.
-func (s *Server) reshowSeats(w http.ResponseWriter, r *http.Request, req flights.BookingRequest, st draftState, pc *flights.PriceChangedError) {
+func (s *Server) reshowSeats(w http.ResponseWriter, r *http.Request, req flights.BookingRequest, draft bookingDraft, pc *flights.PriceChangedError) {
 	offer, err := s.provider.GetOffer(r.Context(), req.OfferID)
 	if err != nil {
 		s.offerError(w, r, err)
@@ -381,17 +371,19 @@ func (s *Server) reshowSeats(w http.ResponseWriter, r *http.Request, req flights
 		s.offerError(w, r, err)
 		return
 	}
-	// Taken seats become problems.
-	st.Draft.Seats, st.Problems = st.Draft.checkSeats(offer, maps, mapsNotice != "")
-
-	st.Token = s.tokens.issue(offer.ID)
-	if pc != nil {
-		st.Notice = fmt.Sprintf("The total for your choices is %s, not the %s shown before. Nothing has been booked. Check the total and press Book again.",
-			formatMoney(pc.Total, pc.Currency), formatMoney(req.ExpectedAmount, req.ExpectedCurrency))
-	} else {
-		st.Notice = "A seat you chose is no longer available. Nothing has been booked. Choose again, then press Book."
+	// Choices that can't be booked any more become problems.
+	checked, err := draft.check(offer, maps, mapsNotice != "")
+	if err != nil {
+		s.offerError(w, r, err)
+		return
 	}
-	s.renderSeats(w, http.StatusConflict, offer, maps, st)
+
+	notice := "A seat you chose is no longer available. Nothing has been booked. Choose again, then press Book."
+	if pc != nil {
+		notice = fmt.Sprintf("The total for your choices is %s, not the %s shown before. Nothing has been booked. Check the total and press Book again.",
+			formatMoney(pc.Total, pc.Currency), formatMoney(req.ExpectedAmount, req.ExpectedCurrency))
+	}
+	s.renderSeats(w, http.StatusConflict, offer, maps, checked, s.tokens.issue(offer.ID), notice)
 }
 
 func (s *Server) stylesheet(w http.ResponseWriter, r *http.Request) {

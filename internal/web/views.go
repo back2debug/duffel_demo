@@ -1,7 +1,6 @@
 package web
 
 import (
-	"errors"
 	"fmt"
 	"html/template"
 	"time"
@@ -71,7 +70,7 @@ type offerPage struct {
 	Summary  []summaryLine
 }
 
-// draftState is what the passenger and seat pages show besides the offer.
+// draftState is what the passenger page shows besides the offer.
 type draftState struct {
 	Draft    bookingDraft
 	Token    string
@@ -108,40 +107,34 @@ func (s *Server) homePage(f searchForm, problems []string) homePage {
 	return homePage{Form: f, Problems: problems, Cabins: cabins, Times: times, Today: s.today().Format(dateLayout)}
 }
 
-func (s *Server) offerPage(o flights.Offer, st draftState) offerPage {
-	d := st.Draft
+// newOfferPage builds the passenger page. Its price covers flights and bags;
+// seats are only carried along. It fails only if the offer can't be priced.
+func newOfferPage(o flights.Offer, st draftState) (offerPage, error) {
+	bagsOnly := st.Draft
+	bagsOnly.Seats = nil
+	c, err := bagsOnly.check(o, nil, false)
+	if err != nil {
+		return offerPage{}, err
+	}
+	d := c.Draft
+	d.Seats = st.Draft.Seats
+
 	page := offerPage{
 		Notice:    st.Notice,
 		Offer:     newOfferView(o),
 		Titles:    titleOptions(),
 		Genders:   genderOptions(),
-		Problems:  st.Problems,
+		Problems:  append(st.Problems, c.Problems...),
 		Included:  newIncludedViews(o),
 		Bags:      newBagViews(o, d.Bags),
 		SeatsKept: len(d.Seats) > 0,
+		Summary:   newSummary(o, c.Quote, offerLabels(o)),
+		Hidden:    d.passengerPageFields(o, st.Token, c.Quote.Total),
 	}
 	for i, f := range d.Passengers {
 		page.Passengers = append(page.Passengers, passengerFields{Index: i, Number: i + 1, Form: f})
 	}
-
-	total, err := flights.Total(o, d.Bags, nil)
-	if err != nil {
-		// A bag that can't be added (another currency, say): show the
-		// problem and price the flight alone.
-		page.Problems = append(page.Problems, "Extra bags: "+bagProblem(err))
-		d.Bags = nil
-		total = o.TotalAmount
-	}
-	page.Summary = newSummary(o, d.Bags, total)
-	page.Hidden = d.passengerPageFields(o, st.Token, total)
-	return page
-}
-
-func bagProblem(err error) string {
-	if errors.Is(err, flights.ErrCurrencyMismatch) {
-		return "a bag you chose is priced in a different currency from the flight, so it can't be added."
-	}
-	return "that choice of bags can't be added."
+	return page, nil
 }
 
 func newOfferView(o flights.Offer) offerView {

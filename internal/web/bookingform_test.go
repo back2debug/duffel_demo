@@ -15,7 +15,7 @@ func draftOffer() flights.Offer {
 	return flights.Offer{
 		ID: "off_1", TotalAmount: "100.00", TotalCurrency: "USD",
 		Passengers: []flights.OfferPassenger{{ID: "pas_a"}, {ID: "pas_b"}},
-		Bags:       []flights.BagOption{{ID: "ase_a", MaxQuantity: 2}},
+		Bags:       []flights.BagOption{{ID: "ase_a", Amount: "20.00", Currency: "USD", MaxQuantity: 2}},
 		Slices: []flights.Slice{{Segments: []flights.Segment{
 			{ID: "seg_1", Origin: "LHR", Destination: "AMS", FlightNumber: "DM200"},
 			{ID: "seg_2", Origin: "AMS", Destination: "JFK", FlightNumber: "DM201"},
@@ -116,17 +116,19 @@ func TestDraftBadBagQuantity(t *testing.T) {
 	}
 }
 
-func TestCheckSeats(t *testing.T) {
-	seat := func(d string, passengers ...string) flights.SeatElement {
+// The rules for what can be booked are tested with flights.NewQuote. This
+// checks what the customer is told, and what stays in the draft.
+func TestCheckDraft(t *testing.T) {
+	seat := func(d, currency string, passengers ...string) flights.SeatElement {
 		e := flights.SeatElement{Type: "seat", Designator: d}
 		for _, p := range passengers {
-			e.Services = append(e.Services, flights.SeatService{PassengerID: p})
+			e.Services = append(e.Services, flights.SeatService{PassengerID: p, Amount: "10.00", Currency: currency})
 		}
 		return e
 	}
-	// Only the first flight has a map. 1B is taken.
+	// Only the first flight has a map. 1B is taken, 1D is in pounds.
 	maps := []flights.SeatMap{{SegmentID: "seg_1", Cabins: []flights.SeatCabin{{Rows: []flights.SeatRow{{Sections: []flights.SeatSection{
-		{Elements: []flights.SeatElement{seat("1A", "pas_a", "pas_b"), seat("1B"), seat("1C", "pas_a", "pas_b")}},
+		{Elements: []flights.SeatElement{seat("1A", "USD", "pas_a", "pas_b"), seat("1B", ""), seat("1C", "USD", "pas_a", "pas_b"), seat("1D", "GBP", "pas_a")}},
 	}}}}}}}
 	a := func(seg, d string) flights.SeatChoice {
 		return flights.SeatChoice{PassengerID: "pas_a", SegmentID: seg, Designator: d}
@@ -134,37 +136,57 @@ func TestCheckSeats(t *testing.T) {
 	b := func(seg, d string) flights.SeatChoice {
 		return flights.SeatChoice{PassengerID: "pas_b", SegmentID: seg, Designator: d}
 	}
+	pounds := draftOffer()
+	pounds.Bags = []flights.BagOption{
+		{ID: "ase_a", Amount: "20.00", Currency: "GBP", MaxQuantity: 2},
+		{ID: "ase_b", Amount: "20.00", Currency: "GBP", MaxQuantity: 2},
+	}
 
 	tests := []struct {
-		name     string
-		seats    []flights.SeatChoice
-		mapsDown bool
-		kept     int
-		problems []string // substrings, one per problem
+		name      string
+		offer     flights.Offer
+		bags      []flights.BagSelection
+		seats     []flights.SeatChoice
+		mapsDown  bool
+		bagsKept  int
+		seatsKept int
+		total     string
+		problems  []string // substrings, one per problem
 	}{
-		{"both free", []flights.SeatChoice{a("seg_1", "1A"), b("seg_1", "1C")}, false, 2, nil},
-		{"one taken, one free", []flights.SeatChoice{a("seg_1", "1B"), b("seg_1", "1C")}, false, 1,
+		{"all fine", draftOffer(), []flights.BagSelection{{ID: "ase_a", Quantity: 2}}, []flights.SeatChoice{a("seg_1", "1A"), b("seg_1", "1C")}, false, 1, 2, "160.00", nil},
+		{"taken", draftOffer(), nil, []flights.SeatChoice{a("seg_1", "1B"), b("seg_1", "1C")}, false, 0, 1, "110.00",
 			[]string{"LHR → AMS (DM200): seat 1B isn't available for Passenger 1 (Ann O'Neil)."}},
-		{"shared", []flights.SeatChoice{a("seg_1", "1A"), b("seg_1", "1A")}, false, 1,
+		{"shared", draftOffer(), nil, []flights.SeatChoice{a("seg_1", "1A"), b("seg_1", "1A")}, false, 0, 1, "110.00",
 			[]string{"Passenger 1 (Ann O'Neil) and Passenger 2 (Zoë Smith) can't both have seat 1A."}},
-		{"every problem reported", []flights.SeatChoice{a("seg_1", "<b>"), b("seg_1", "1B")}, false, 0,
-			[]string{"choose a seat from the map for Passenger 1", "seat 1B isn't available for Passenger 2"}},
-		{"flight without a map", []flights.SeatChoice{a("seg_2", "1A")}, false, 0,
+		{"not a seat", draftOffer(), nil, []flights.SeatChoice{a("seg_1", "<b>")}, false, 0, 0, "100.00",
+			[]string{"choose a seat from the map for Passenger 1"}},
+		{"flight without a map", draftOffer(), nil, []flights.SeatChoice{a("seg_2", "1A")}, false, 0, 0, "100.00",
 			[]string{"AMS → JFK (DM201): seat 1A isn't available"}},
-		{"maps down", []flights.SeatChoice{a("seg_1", "1A"), b("seg_1", "1C")}, true, 0, []string{"Your seats couldn't be checked"}},
-		{"maps down, no seats chosen", nil, true, 0, nil},
+		{"seat in another currency", draftOffer(), nil, []flights.SeatChoice{a("seg_1", "1D"), b("seg_1", "1A")}, false, 0, 1, "110.00",
+			[]string{"seat 1D for Passenger 1 (Ann O'Neil) is priced in a different currency"}},
+		{"bags in another currency, said once", pounds, []flights.BagSelection{{ID: "ase_a", Quantity: 1}, {ID: "ase_b", Quantity: 1}}, []flights.SeatChoice{a("seg_1", "1A")}, false, 0, 1, "110.00",
+			[]string{"a bag you chose is priced in a different currency"}},
+		{"maps down", draftOffer(), []flights.BagSelection{{ID: "ase_a", Quantity: 1}}, []flights.SeatChoice{a("seg_1", "1A")}, true, 1, 0, "120.00",
+			[]string{"Your seats couldn't be checked"}},
+		{"maps down, no seats chosen", draftOffer(), nil, nil, true, 0, 0, "100.00", nil},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			d := fullDraft()
-			d.Seats = tt.seats
-			kept, problems := d.checkSeats(draftOffer(), maps, tt.mapsDown)
-			if len(kept) != tt.kept || len(problems) != len(tt.problems) {
-				t.Fatalf("kept %+v, problems %q", kept, problems)
+			d.Bags, d.Seats = tt.bags, tt.seats
+			c, err := d.check(tt.offer, maps, tt.mapsDown)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(c.Draft.Bags) != tt.bagsKept || len(c.Draft.Seats) != tt.seatsKept || c.Quote.Total != tt.total {
+				t.Errorf("kept %+v and %+v, total %s", c.Draft.Bags, c.Draft.Seats, c.Quote.Total)
+			}
+			if len(c.Problems) != len(tt.problems) {
+				t.Fatalf("problems %q", c.Problems)
 			}
 			for i, want := range tt.problems {
-				if !strings.Contains(problems[i], want) {
-					t.Errorf("problem %q lacks %q", problems[i], want)
+				if !strings.Contains(c.Problems[i], want) {
+					t.Errorf("problem %q lacks %q", c.Problems[i], want)
 				}
 			}
 		})

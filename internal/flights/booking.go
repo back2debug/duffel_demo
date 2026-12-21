@@ -76,25 +76,22 @@ func prepareOrder(ctx context.Context, p Provider, req BookingRequest) (OrderReq
 	if err != nil {
 		return OrderRequest{}, fmt.Errorf("refresh offer: %w", err)
 	}
-	var services []SeatService
+	var maps []SeatMap
 	if len(req.Seats) > 0 {
-		maps, err := p.SeatMaps(ctx, offer)
-		if err != nil {
+		if maps, err = p.SeatMaps(ctx, offer); err != nil {
 			return OrderRequest{}, fmt.Errorf("refresh seat maps: %w", err)
-		}
-		if services, err = ResolveSeats(maps, req.Seats); err != nil {
-			return OrderRequest{}, fmt.Errorf("check seats: %w", err)
 		}
 	}
 
-	// This is also where a bag or seat in another currency stops the booking.
-	if err := CheckPrice(offer, req.Bags, services, req.ExpectedAmount, req.ExpectedCurrency); err != nil {
-		return OrderRequest{}, err
-	}
-	// Pay the provider's current prices, never the amount from the request.
-	total, err := Total(offer, req.Bags, services)
+	q, err := NewQuote(offer, maps, req.Bags, req.Seats)
 	if err != nil {
 		return OrderRequest{}, err
+	}
+	if err := q.Rejected(); err != nil {
+		return OrderRequest{}, err
+	}
+	if !q.Matches(req.ExpectedAmount, req.ExpectedCurrency) {
+		return OrderRequest{}, &PriceChangedError{Total: q.Total, Currency: q.Currency}
 	}
 
 	if len(req.Passengers) != len(offer.Passengers) {
@@ -106,11 +103,8 @@ func prepareOrder(ctx context.Context, p Provider, req BookingRequest) (OrderReq
 		}
 	}
 
-	order := OrderRequest{Offer: offer, Passengers: req.Passengers, Bags: req.Bags, Amount: total}
-	for i, c := range req.Seats {
-		order.Seats = append(order.Seats, OrderSeat{SeatChoice: c, Service: services[i]})
-	}
-	return order, nil
+	// Pay the provider's current prices, never the amount from the request.
+	return OrderRequest{Offer: offer, Passengers: req.Passengers, Bags: req.Bags, Seats: q.Seats, Amount: q.Total}, nil
 }
 
 // explainRefusal checks everything again after the provider refused an order

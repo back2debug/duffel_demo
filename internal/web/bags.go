@@ -191,9 +191,8 @@ func countBags(n int, bagType string) string {
 }
 
 // newSummary lists the flight price (split into fare and taxes when the
-// airline gives them), each chosen bag and the total.
-func newSummary(o flights.Offer, sel []flights.BagSelection, total string) []summaryLine {
-	l := offerLabels(o)
+// airline gives them), each bag and seat in the quote, and the total.
+func newSummary(o flights.Offer, q flights.Quote, l labels) []summaryLine {
 	n := len(o.Passengers)
 	adults := "adults"
 	if n == 1 {
@@ -204,25 +203,20 @@ func newSummary(o flights.Offer, sel []flights.BagSelection, total string) []sum
 		Price: formatMoney(o.TotalAmount, o.TotalCurrency),
 	}}
 	lines = append(lines, fareLines(o.Price, o.TotalAmount, o.TotalCurrency)...)
-	for _, s := range sel {
-		for _, b := range o.Bags {
-			if b.ID != s.ID {
-				continue
-			}
-			// Price × quantity with the same exact maths as the total.
-			line, err := flights.Total(flights.Offer{TotalAmount: "0", TotalCurrency: b.Currency, Bags: []flights.BagOption{b}}, []flights.BagSelection{s}, nil)
-			if err != nil {
-				line = "?"
-			}
-			lines = append(lines, summaryLine{
-				Label: fmt.Sprintf("%d × %s for %s, %s", s.Quantity, strings.ToLower(bagLabel(b.Type, b.MaxWeightKg)),
-					l.join(b.PassengerIDs, l.passengers), l.join(b.SegmentIDs, l.segments)),
-				Price: formatMoney(line, b.Currency),
-			})
-		}
+	for _, b := range q.Bags {
+		lines = append(lines, summaryLine{
+			Label: fmt.Sprintf("%d × %s for %s, %s", b.Quantity, strings.ToLower(bagLabel(b.Option.Type, b.Option.MaxWeightKg)),
+				l.join(b.Option.PassengerIDs, l.passengers), l.join(b.Option.SegmentIDs, l.segments)),
+			Price: formatMoney(b.Amount, q.Currency),
+		})
 	}
-	lines = append(lines, summaryLine{Label: "Total", Price: formatMoney(total, o.TotalCurrency)})
-	return lines
+	for _, s := range q.Seats {
+		lines = append(lines, summaryLine{
+			Label: fmt.Sprintf("Seat %s for %s, %s", s.Designator, l.passengers[s.PassengerID], l.segments[s.SegmentID]),
+			Price: formatMoney(s.Service.Amount, q.Currency),
+		})
+	}
+	return append(lines, summaryLine{Label: "Total", Price: formatMoney(q.Total, q.Currency)})
 }
 
 func newBookedBagViews(b flights.Booking) []bookedBagView {
