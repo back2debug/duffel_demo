@@ -39,53 +39,6 @@ type bookedBagView struct {
 	Quantity                   int
 }
 
-// labels maps the offer's passenger and segment IDs to names for display.
-type labels struct {
-	passengers map[string]string // pas_... → "Passenger 1" or a name
-	segments   map[string]string // seg_... → "LHR → JFK (ZZ0101)"
-	order      []string          // segment IDs in travel order
-}
-
-func newLabels(passengerIDs []string, names []string, slices []flights.Slice) labels {
-	l := labels{passengers: map[string]string{}, segments: map[string]string{}}
-	for i, id := range passengerIDs {
-		name := fmt.Sprintf("Passenger %d", i+1)
-		if i < len(names) && names[i] != "" {
-			name = names[i]
-		}
-		l.passengers[id] = name
-	}
-	for _, sl := range slices {
-		for _, seg := range sl.Segments {
-			l.segments[seg.ID] = fmt.Sprintf("%s → %s (%s)", seg.Origin, seg.Destination, seg.FlightNumber)
-			l.order = append(l.order, seg.ID)
-		}
-	}
-	return l
-}
-
-func offerLabels(o flights.Offer) labels {
-	ids := make([]string, len(o.Passengers))
-	for i, p := range o.Passengers {
-		ids[i] = p.ID
-	}
-	return newLabels(ids, nil, o.Slices)
-}
-
-// join lists the labels for ids, in a stable order, or "unknown" when an ID
-// isn't known.
-func (l labels) join(ids []string, names map[string]string) string {
-	var out []string
-	for _, id := range ids {
-		if n, ok := names[id]; ok {
-			out = append(out, n)
-		} else {
-			out = append(out, "unknown")
-		}
-	}
-	return strings.Join(out, ", ")
-}
-
 func bagLabel(bagType string, maxKg int) string {
 	label := "Bag"
 	switch bagType {
@@ -111,8 +64,8 @@ func newBagViews(o flights.Offer, sel []flights.BagSelection) []bagView {
 		v := bagView{
 			Field:    bagField(b.ID),
 			Label:    bagLabel(b.Type, b.MaxWeightKg),
-			For:      l.join(b.PassengerIDs, l.passengers),
-			Flights:  l.join(b.SegmentIDs, l.segments),
+			For:      l.passenger(b.PassengerIDs...),
+			Flights:  l.flight(b.SegmentIDs...),
 			Price:    formatMoney(b.Amount, b.Currency),
 			Selected: chosen[b.ID],
 		}
@@ -131,7 +84,7 @@ func newIncludedViews(o flights.Offer) []includedView {
 	var perFlight []includedView
 	for _, sl := range o.Slices {
 		for _, seg := range sl.Segments {
-			perFlight = append(perFlight, includedView{Flight: l.segments[seg.ID], Lines: includedLines(seg, o, l)})
+			perFlight = append(perFlight, includedView{Flight: l.flight(seg.ID), Lines: includedLines(seg, o, l)})
 		}
 	}
 	if len(perFlight) == 0 {
@@ -171,7 +124,7 @@ func includedLines(seg flights.Segment, o flights.Offer, l labels) []string {
 		if len(parts) > 0 {
 			desc = strings.Join(parts, " and ")
 		}
-		lines = append(lines, l.passengers[p.ID]+": "+desc)
+		lines = append(lines, l.passenger(p.ID)+": "+desc)
 	}
 	return lines
 }
@@ -206,13 +159,13 @@ func newSummary(o flights.Offer, q flights.Quote, l labels) []summaryLine {
 	for _, b := range q.Bags {
 		lines = append(lines, summaryLine{
 			Label: fmt.Sprintf("%d × %s for %s, %s", b.Quantity, strings.ToLower(bagLabel(b.Option.Type, b.Option.MaxWeightKg)),
-				l.join(b.Option.PassengerIDs, l.passengers), l.join(b.Option.SegmentIDs, l.segments)),
+				l.passenger(b.Option.PassengerIDs...), l.flight(b.Option.SegmentIDs...)),
 			Price: formatMoney(b.Amount, q.Currency),
 		})
 	}
 	for _, s := range q.Seats {
 		lines = append(lines, summaryLine{
-			Label: fmt.Sprintf("Seat %s for %s, %s", s.Designator, l.passengers[s.PassengerID], l.segments[s.SegmentID]),
+			Label: fmt.Sprintf("Seat %s for %s, %s", s.Designator, l.passenger(s.PassengerID), l.flight(s.SegmentID)),
 			Price: formatMoney(s.Service.Amount, q.Currency),
 		})
 	}
@@ -220,19 +173,14 @@ func newSummary(o flights.Offer, q flights.Quote, l labels) []summaryLine {
 }
 
 func newBookedBagViews(b flights.Booking) []bookedBagView {
-	ids := make([]string, len(b.Passengers))
-	names := make([]string, len(b.Passengers))
-	for i, p := range b.Passengers {
-		ids[i], names[i] = p.ID, p.GivenName+" "+p.FamilyName
-	}
-	l := newLabels(ids, names, b.Slices)
+	l := bookingLabels(b)
 	var views []bookedBagView
 	for _, bag := range b.Bags {
 		views = append(views, bookedBagView{
 			Label:    bagLabel(bag.Type, bag.MaxWeightKg),
 			Quantity: bag.Quantity,
-			For:      l.join(bag.PassengerIDs, l.passengers),
-			Flights:  l.join(bag.SegmentIDs, l.segments),
+			For:      l.passenger(bag.PassengerIDs...),
+			Flights:  l.flight(bag.SegmentIDs...),
 			Price:    formatMoney(bag.Amount, bag.Currency),
 		})
 	}

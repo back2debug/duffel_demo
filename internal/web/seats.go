@@ -72,7 +72,7 @@ func newSeatFlights(offer flights.Offer, maps []flights.SeatMap, chosen []flight
 
 	var out []seatFlightView
 	for _, segID := range l.order {
-		v := seatFlightView{Title: l.segments[segID]}
+		v := seatFlightView{Title: l.flight(segID)}
 		m, ok := bySegment[segID]
 		if !ok {
 			out = append(out, v)
@@ -88,7 +88,7 @@ func newSeatFlights(offer flights.Offer, maps []flights.SeatMap, chosen []flight
 			current := pick[[2]string{segID, p.ID}]
 			picker := seatPickerView{
 				Field:  seatField(segID, i),
-				Legend: "Seat for " + l.passengers[p.ID],
+				Legend: "Seat for " + l.passenger(p.ID),
 				Skip:   true,
 			}
 			for _, cab := range m.Cabins {
@@ -179,16 +179,11 @@ func sortDisclosures(ds []disclosureView) {
 }
 
 func bookedSeatLines(b flights.Booking) []string {
-	ids := make([]string, len(b.Passengers))
-	names := make([]string, len(b.Passengers))
-	for i, p := range b.Passengers {
-		ids[i], names[i] = p.ID, p.GivenName+" "+p.FamilyName
-	}
-	l := newLabels(ids, names, b.Slices)
+	l := bookingLabels(b)
 	var lines []string
 	for _, s := range b.Seats {
 		lines = append(lines, fmt.Sprintf("Seat %s for %s, %s: %s", s.Designator,
-			l.join([]string{s.PassengerID}, l.passengers), l.join([]string{s.SegmentID}, l.segments), formatMoney(s.Amount, s.Currency)))
+			l.passenger(s.PassengerID), l.flight(s.SegmentID), formatMoney(s.Amount, s.Currency)))
 	}
 	return lines
 }

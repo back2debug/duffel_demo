@@ -177,33 +177,17 @@ func bagProblem(b flights.RejectedBag) string {
 }
 
 func seatProblem(s flights.RejectedSeat, l labels) string {
-	flight, name := l.segments[s.SegmentID], l.passengers[s.PassengerID]
+	flight, name := l.flight(s.SegmentID), l.passenger(s.PassengerID)
 	switch {
 	case !designatorPattern.MatchString(s.Designator):
 		return fmt.Sprintf("%s: choose a seat from the map for %s.", flight, name)
 	case errors.Is(s.Reason, flights.ErrSeatConflict):
 		return fmt.Sprintf("%s: %s and %s can't both have seat %s. Choose another seat for one of them.",
-			flight, l.passengers[s.ConflictWith], name, s.Designator)
+			flight, l.passenger(s.ConflictWith), name, s.Designator)
 	case errors.Is(s.Reason, flights.ErrCurrencyMismatch):
 		return fmt.Sprintf("%s: seat %s for %s is priced in a different currency from the flight, so it can't be added.", flight, s.Designator, name)
 	}
 	return fmt.Sprintf("%s: seat %s isn't available for %s. Choose another seat.", flight, s.Designator, name)
-}
-
-// labels names the offer's flights, and its passengers as far as they've
-// been filled in.
-func (d bookingDraft) labels(offer flights.Offer) labels {
-	ids := make([]string, len(offer.Passengers))
-	for i, p := range offer.Passengers {
-		ids[i] = p.ID
-	}
-	names := make([]string, len(d.Passengers))
-	for i, f := range d.Passengers {
-		if f.GivenName != "" || f.FamilyName != "" {
-			names[i] = fmt.Sprintf("Passenger %d (%s %s)", i+1, f.GivenName, f.FamilyName)
-		}
-	}
-	return newLabels(ids, names, offer.Slices)
 }
 
 type hiddenField struct{ Name, Value string }
