@@ -184,7 +184,7 @@ func (a testApp) bookingForm(familyName string) url.Values {
 	if page.status != http.StatusOK {
 		a.t.Fatalf("offer page status %d", page.status)
 	}
-	v := url.Values{}
+	v := url.Values{"action": {"book"}}
 	for _, m := range hiddenField.FindAllStringSubmatch(page.body, -1) {
 		v.Set(m[1], m[2])
 	}

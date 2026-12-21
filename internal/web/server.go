@@ -10,7 +10,6 @@ import (
 	"html/template"
 	"log/slog"
 	"net/http"
-	"net/url"
 	"strings"
 	"time"
 
@@ -167,21 +166,16 @@ func (s *Server) offer(w http.ResponseWriter, r *http.Request) {
 				formatMoney(seenAmount, seenCurrency), formatMoney(offer.TotalAmount, offer.TotalCurrency))
 		}
 	}
-	s.render(w, http.StatusOK, "offer.html", s.offerPage(offer, offerState{
-		Forms:  make([]passengerForm, len(offer.Passengers)),
+	s.render(w, http.StatusOK, "offer.html", s.offerPage(offer, draftState{
+		Draft:  bookingDraft{Passengers: make([]passengerForm, len(offer.Passengers))},
 		Token:  s.tokens.issue(offer.ID),
 		Notice: notice,
 	}))
 }
 
-// book handles both steps of the booking form. The passenger page and the
-// seat page post here, and action says what to do:
-//
-//	review       recalculate the passenger page's total (bags); books nothing
-//	seats        check the passenger details, then show the seat page
-//	seat_review  recalculate the seat page's total; books nothing
-//	back         return from the seat page to the passenger page
-//	book         create the order
+// book handles every submit of the booking form, from the passenger page and
+// the seat page. The form's step says what to do; only stepBook creates an
+// order.
 //
 // Every step re-reads the offer (and seat maps) from the provider, and
 // re-checks everything the browser sent.
@@ -193,13 +187,13 @@ func (s *Server) book(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	offerID := r.PostForm.Get("offer_id")
-	if !validOfferID(offerID) {
-		s.renderError(w, http.StatusBadRequest, "Form not accepted", "The booking form was missing its offer. Please search again.")
+	form, problem := readDraftForm(r.PostForm)
+	if problem != "" {
+		s.renderError(w, http.StatusBadRequest, "Form not accepted", problem)
 		return
 	}
-	token := r.PostForm.Get("form_token")
-	if !s.tokens.valid(token, offerID) {
+	offerID := form.OfferID
+	if !s.tokens.valid(form.Token, offerID) {
 		s.renderError(w, http.StatusConflict, "Form already used",
 			"This booking form was already submitted, or it has expired. Search again to start a new booking.")
 		return
@@ -218,22 +212,17 @@ func (s *Server) book(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	forms := passengerFormsFrom(r.PostForm, len(offer.Passengers))
-	bags, bagProblems := parseBagSelection(r.PostForm, offer)
-	st := offerState{Forms: forms, Bags: bags, Token: token}
-	action := r.PostForm.Get("action")
-
-	switch action {
-	case "review", "back":
+	draft, bagProblems := form.draft(offer)
+	st := draftState{Draft: draft, Token: form.Token}
+	if form.Step == stepReview || form.Step == stepBack {
 		// Nothing is booked; the same token stays valid.
 		st.Problems = bagProblems
 		s.render(w, http.StatusOK, "offer.html", s.offerPage(offer, st))
 		return
 	}
 
-	req, problems := s.bookingRequest(offer, forms, bags)
-	problems = append(bagProblems, problems...)
-	if problems != nil {
+	passengers, problems := draft.checkPassengers(offer, s.today())
+	if problems = append(bagProblems, problems...); len(problems) > 0 {
 		st.Problems = problems
 		s.render(w, http.StatusBadRequest, "offer.html", s.offerPage(offer, st))
 		return
@@ -244,33 +233,29 @@ func (s *Server) book(w http.ResponseWriter, r *http.Request) {
 		s.offerError(w, r, err)
 		return
 	}
-	l := newLabels(passengerIDs(offer), passengerNames(forms), offer.Slices)
-	seats, seatProblems := parseSeatChoices(r.PostForm, offer, maps, l)
-	if mapsNotice != "" && anySeatChosen(r.PostForm) {
-		seatProblems = append(seatProblems, "Your seats couldn't be checked, so none were added. Book without seats, or try again.")
-	}
-
-	switch action {
-	case "seats", "seat_review":
-		if action == "seats" {
-			seatProblems = nil // nothing chosen yet
-		}
-		s.renderSeats(w, http.StatusOK, offer, maps, st, seats, seatProblems, mapsNotice)
+	st.Notice = mapsNotice
+	st.Draft.Seats, st.Problems = draft.checkSeats(offer, maps, mapsNotice != "")
+	if form.Step != stepBook {
+		s.renderSeats(w, http.StatusOK, offer, maps, st)
 		return
 	}
-	if seatProblems != nil {
-		s.renderSeats(w, http.StatusBadRequest, offer, maps, st, seats, seatProblems, mapsNotice)
+	if len(st.Problems) > 0 {
+		s.renderSeats(w, http.StatusBadRequest, offer, maps, st)
 		return
 	}
 
-	// The total the page showed above the Book button. It only decides
-	// whether to ask again; the payment is always worked out from the
-	// provider's prices at booking time.
-	req.Seats = seats
-	req.ExpectedAmount = r.PostForm.Get("shown_amount")
-	req.ExpectedCurrency = r.PostForm.Get("shown_currency")
+	// The payment is always worked out from the provider's prices at booking
+	// time; the total the page showed only decides whether to ask again.
+	req := flights.BookingRequest{
+		OfferID:          offerID,
+		Passengers:       passengers,
+		Bags:             st.Draft.Bags,
+		Seats:            st.Draft.Seats,
+		ExpectedAmount:   form.ShownAmount,
+		ExpectedCurrency: form.ShownCurrency,
+	}
 
-	if !s.tokens.consume(token, offerID) {
+	if !s.tokens.consume(form.Token, offerID) {
 		s.renderError(w, http.StatusConflict, "Form already used", "This booking form was already submitted. Search again to start a new booking.")
 		return
 	}
@@ -327,21 +312,6 @@ func (s *Server) book(w http.ResponseWriter, r *http.Request) {
 	s.render(w, http.StatusOK, "confirmation.html", page)
 }
 
-// bookingRequest validates the passengers and builds the request. Passenger
-// IDs come from the offer.
-func (s *Server) bookingRequest(offer flights.Offer, forms []passengerForm, bags []flights.BagSelection) (flights.BookingRequest, []string) {
-	travelDate := offer.Slices[0].DepartingAt()
-	req := flights.BookingRequest{OfferID: offer.ID, Bags: bags}
-	var problems []string
-	for i, f := range forms {
-		p, errs := parsePassenger(f, fmt.Sprintf("Passenger %d", i+1), s.today(), travelDate)
-		problems = append(problems, errs...)
-		p.ID = offer.Passengers[i].ID
-		req.Passengers = append(req.Passengers, p)
-	}
-	return req, problems
-}
-
 // seatMaps loads the offer's seat maps. If they can't be loaded, booking can
 // still go ahead without seats: it returns no maps and a notice saying so.
 // Only an offer that's gone is returned as an error.
@@ -358,54 +328,49 @@ func (s *Server) seatMaps(r *http.Request, offer flights.Offer) ([]flights.SeatM
 }
 
 // renderSeats shows the seat page. The total includes the bags and the
-// seats chosen so far.
-func (s *Server) renderSeats(w http.ResponseWriter, status int, offer flights.Offer, maps []flights.SeatMap,
-	st offerState, seats []flights.SeatChoice, problems []string, notice string) {
-	l := newLabels(passengerIDs(offer), passengerNames(st.Forms), offer.Slices)
+// seats chosen so far, which must have passed checkSeats.
+func (s *Server) renderSeats(w http.ResponseWriter, status int, offer flights.Offer, maps []flights.SeatMap, st draftState) {
+	d, problems := st.Draft, st.Problems
+	l := d.labels(offer)
 
-	services, err := flights.ResolveSeats(maps, seats)
+	services, err := flights.ResolveSeats(maps, d.Seats)
 	if err != nil {
-		seats, services = nil, nil
+		d.Seats, services = nil, nil
 	}
-	total, err := flights.Total(offer, st.Bags, services)
+	total, err := flights.Total(offer, d.Bags, services)
 	if err != nil {
 		problems = append(problems, "Seats: a seat you chose is priced in a different currency from the flight, so it can't be added.")
-		seats, services = nil, nil
-		total, err = flights.Total(offer, st.Bags, nil)
+		d.Seats, services = nil, nil
+		total, err = flights.Total(offer, d.Bags, nil)
 	}
 	if err != nil {
 		problems = append(problems, "Extra bags: "+bagProblem(err))
-		st.Bags = nil
+		d.Bags = nil
 		total = offer.TotalAmount
 	}
 
 	// Seat lines go just above the total line.
-	summary := newSummary(offer, st.Bags, total)
+	summary := newSummary(offer, d.Bags, total)
 	totalLine := summary[len(summary)-1]
-	summary = append(summary[:len(summary)-1], seatSummaryLines(seats, services, l)...)
+	summary = append(summary[:len(summary)-1], seatSummaryLines(d.Seats, services, l)...)
 	summary = append(summary, totalLine)
 
-	page := seatPage{
-		Offer:      newOfferView(offer),
-		Hidden:     carriedFields(offer, st.Forms, st.Bags, st.Token),
-		Flights:    newSeatFlights(offer, maps, seats, l),
-		Summary:    summary,
-		ShownTotal: total,
-		Total:      formatMoney(total, offer.TotalCurrency),
-		Currency:   offer.TotalCurrency,
-		Problems:   problems,
-		Notice:     notice,
-	}
-	if st.Notice != "" {
-		page.Notice = st.Notice
-	}
-	s.render(w, status, "seats.html", page)
+	s.render(w, status, "seats.html", seatPage{
+		Offer:    newOfferView(offer),
+		Hidden:   d.seatPageFields(offer, st.Token, total),
+		Flights:  newSeatFlights(offer, maps, d.Seats, l),
+		Summary:  summary,
+		Total:    formatMoney(total, offer.TotalCurrency),
+		Currency: offer.TotalCurrency,
+		Problems: problems,
+		Notice:   st.Notice,
+	})
 }
 
 // reshowSeats is used when Book refuses because the total or a seat changed.
 // It fetches everything again, keeps the choices that are still possible,
 // and asks the customer to check and book again with a new form token.
-func (s *Server) reshowSeats(w http.ResponseWriter, r *http.Request, req flights.BookingRequest, st offerState, pc *flights.PriceChangedError) {
+func (s *Server) reshowSeats(w http.ResponseWriter, r *http.Request, req flights.BookingRequest, st draftState, pc *flights.PriceChangedError) {
 	offer, err := s.provider.GetOffer(r.Context(), req.OfferID)
 	if err != nil {
 		s.offerError(w, r, err)
@@ -416,17 +381,8 @@ func (s *Server) reshowSeats(w http.ResponseWriter, r *http.Request, req flights
 		s.offerError(w, r, err)
 		return
 	}
-	// Re-check the seats against the fresh maps; taken ones become problems.
-	form := url.Values{}
-	for _, c := range req.Seats {
-		for i, p := range offer.Passengers {
-			if p.ID == c.PassengerID {
-				form.Set(seatField(c.SegmentID, i), c.Designator)
-			}
-		}
-	}
-	l := newLabels(passengerIDs(offer), passengerNames(st.Forms), offer.Slices)
-	seats, problems := parseSeatChoices(form, offer, maps, l)
+	// Taken seats become problems.
+	st.Draft.Seats, st.Problems = st.Draft.checkSeats(offer, maps, mapsNotice != "")
 
 	st.Token = s.tokens.issue(offer.ID)
 	if pc != nil {
@@ -435,24 +391,7 @@ func (s *Server) reshowSeats(w http.ResponseWriter, r *http.Request, req flights
 	} else {
 		st.Notice = "A seat you chose is no longer available. Nothing has been booked. Choose again, then press Book."
 	}
-	s.renderSeats(w, http.StatusConflict, offer, maps, st, seats, problems, mapsNotice)
-}
-
-func passengerIDs(o flights.Offer) []string {
-	ids := make([]string, len(o.Passengers))
-	for i, p := range o.Passengers {
-		ids[i] = p.ID
-	}
-	return ids
-}
-
-func anySeatChosen(form url.Values) bool {
-	for k, v := range form {
-		if strings.HasPrefix(k, "seat_") && len(v) > 0 && strings.TrimSpace(v[0]) != "" {
-			return true
-		}
-	}
-	return false
+	s.renderSeats(w, http.StatusConflict, offer, maps, st)
 }
 
 func (s *Server) stylesheet(w http.ResponseWriter, r *http.Request) {

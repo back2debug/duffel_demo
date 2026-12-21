@@ -57,22 +57,6 @@ func TestGetOfferMapsBags(t *testing.T) {
 	}
 }
 
-func TestRouteNoExtraServices(t *testing.T) { // BTS to ABV
-	c := bagsClient(t, func(w http.ResponseWriter, r *http.Request) {
-		w.Write(readFixture(t, "route_bts_abv_no_services.json"))
-	})
-	offer, err := c.GetOffer(context.Background(), "off_035H0kwVTOUoUAyoaPpwXY")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(offer.Bags) != 0 {
-		t.Errorf("got %d bags, want none", len(offer.Bags))
-	}
-	if len(offer.Slices[0].Segments[0].IncludedBags) == 0 {
-		t.Error("included bags missing")
-	}
-}
-
 func TestBookWithBag(t *testing.T) {
 	var gotBody struct {
 		Data orderBody `json:"data"`

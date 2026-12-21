@@ -1,7 +1,6 @@
 package web
 
 import (
-	"fmt"
 	"net/mail"
 	"net/url"
 	"regexp"
@@ -141,90 +140,6 @@ func parseSearch(f searchForm, today time.Time) (flights.SearchRequest, []string
 		return flights.SearchRequest{}, problems
 	}
 	return req, nil
-}
-
-// passengerForm holds one passenger's raw inputs.
-type passengerForm struct {
-	Title, GivenName, FamilyName, BornOn, Gender, Email, PhoneNumber string
-}
-
-// passengerFormsFrom reads n passengers. Field names are indexed (p0_given_name,
-// p1_given_name, ...); passenger IDs are never taken from the form.
-func passengerFormsFrom(form url.Values, n int) []passengerForm {
-	out := make([]passengerForm, n)
-	for i := range out {
-		get := func(field string) string {
-			return strings.TrimSpace(form.Get(fmt.Sprintf("p%d_%s", i, field)))
-		}
-		out[i] = passengerForm{
-			Title:       get("title"),
-			GivenName:   get("given_name"),
-			FamilyName:  get("family_name"),
-			BornOn:      get("born_on"),
-			Gender:      get("gender"),
-			Email:       get("email"),
-			PhoneNumber: strings.ReplaceAll(get("phone_number"), " ", ""),
-		}
-	}
-	return out
-}
-
-// parsePassenger validates one passenger. label names them in messages
-// ("Passenger 1"). travelDate is the first departure, used for the age check.
-func parsePassenger(f passengerForm, label string, today, travelDate time.Time) (flights.PassengerDetails, []string) {
-	var p flights.PassengerDetails
-	var problems []string
-	bad := func(msg string) { problems = append(problems, label+": "+msg) }
-
-	if isOption(titleOptions(), f.Title) {
-		p.Title = f.Title
-	} else {
-		bad("choose a title.")
-	}
-	if validName(f.GivenName) {
-		p.GivenName = f.GivenName
-	} else {
-		bad("given name must be 1 to 20 letters (spaces, hyphens and apostrophes allowed).")
-	}
-	if validName(f.FamilyName) {
-		p.FamilyName = f.FamilyName
-	} else {
-		bad("family name must be 1 to 20 letters (spaces, hyphens and apostrophes allowed).")
-	}
-
-	born, err := time.Parse(dateLayout, f.BornOn)
-	switch {
-	case err != nil:
-		bad("date of birth must be a real date.")
-	case !born.Before(today):
-		bad("date of birth must be in the past.")
-	case born.AddDate(18, 0, 0).After(travelDate):
-		bad("must be 18 or over on the day of travel.")
-	default:
-		p.BornOn = born
-	}
-
-	if isOption(genderOptions(), f.Gender) {
-		p.Gender = f.Gender
-	} else {
-		bad("choose a gender.")
-	}
-
-	if validEmail(f.Email) {
-		p.Email = f.Email
-	} else {
-		bad("enter a valid email address.")
-	}
-	if phonePattern.MatchString(f.PhoneNumber) {
-		p.PhoneNumber = f.PhoneNumber
-	} else {
-		bad("phone number must be in international format, such as +442080160508.")
-	}
-
-	if len(problems) > 0 {
-		return flights.PassengerDetails{}, problems
-	}
-	return p, nil
 }
 
 func validName(s string) bool {

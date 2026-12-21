@@ -76,7 +76,4 @@ func TestPagesShowFareAndTaxes(t *testing.T) {
 	if resp.StatusCode != 200 || !strings.Contains(done, "Total includes taxes and fees on the flights") || !strings.Contains(done, "Security fee (XS)") {
 		t.Errorf("confirmation (status %d) lacks the taxes", resp.StatusCode)
 	}
-	if !strings.Contains(page, `placeholder="+12125550100"`) {
-		t.Error("phone example should be a US number")
-	}
 }

@@ -67,16 +67,16 @@ var (
 	searchQuery = "/search?origin=lhr&destination=JFK&departure_date=2027-04-01&return_date=2027-04-08&adults=2&cabin=economy"
 )
 
-var hiddenInput = regexp.MustCompile(`<input type="hidden" name="([a-z_]+)" value="([^"]*)">`)
-
 // bookingForm fills in the form on an offer page: its hidden fields as the
-// page set them, plus valid details for n passengers.
+// page set them, plus valid details for n passengers. It asks to book; set
+// "action" for another step.
 func bookingForm(t *testing.T, offerPage string, n int) url.Values {
 	t.Helper()
 	v := url.Values{}
-	for _, m := range hiddenInput.FindAllStringSubmatch(offerPage, -1) {
+	for _, m := range anyHidden.FindAllStringSubmatch(offerPage, -1) {
 		v.Set(m[1], m[2])
 	}
+	v.Set("action", "book")
 	for _, f := range []string{"offer_id", "form_token", "shown_amount", "shown_currency"} {
 		if v.Get(f) == "" {
 			t.Fatalf("offer page has no %s field", f)
@@ -176,6 +176,22 @@ func TestPagesAndHeaders(t *testing.T) {
 				t.Error("CSP lacks connect-src 'self'")
 			}
 		})
+	}
+}
+
+func TestBookNeedsKnownAction(t *testing.T) {
+	ts, _ := newTestSite(t)
+	page, _ := openOffer(t, ts)
+	form := bookingForm(t, page, 2)
+	form.Del("action")
+	resp, body := postForm(t, ts, form)
+	if resp.StatusCode != http.StatusBadRequest || !strings.Contains(body, "Form not accepted") {
+		t.Fatalf("no action: status %d, want 400", resp.StatusCode)
+	}
+	// Refusing it didn't use up the form.
+	form.Set("action", "book")
+	if resp, _ := postForm(t, ts, form); resp.StatusCode != http.StatusOK {
+		t.Errorf("same form with an action: status %d, want 200", resp.StatusCode)
 	}
 }
 

@@ -19,32 +19,29 @@
 {{if .Notice}}<div class="notice" role="alert">{{.Notice}}</div>{{end}}
 {{template "problems" .Problems}}
 <form method="post" action="/book" class="passengers">
-  <input type="hidden" name="offer_id" value="{{.Offer.ID}}">
-  <input type="hidden" name="form_token" value="{{.Token}}">
-  <input type="hidden" name="shown_amount" value="{{.ShownTotal}}">
-  <input type="hidden" name="shown_currency" value="{{.Offer.Currency}}">
-
+  {{range .Hidden}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">
+  {{end}}
   <h2>Passengers</h2>
   {{range .Passengers}}{{$p := .}}
   <fieldset>
     <legend>Passenger {{.Number}} (adult)</legend>
     <label>Title
-      <select name="p{{.Index}}_title" required>
+      <select name="{{.Field "title"}}" required>
         <option value="">Choose…</option>
         {{range $.Titles}}<option value="{{.Value}}"{{if eq .Value $p.Form.Title}} selected{{end}}>{{.Label}}</option>{{end}}
       </select>
     </label>
-    <label>Given name <input name="p{{.Index}}_given_name" value="{{.Form.GivenName}}" required maxlength="20" autocomplete="given-name"></label>
-    <label>Family name <input name="p{{.Index}}_family_name" value="{{.Form.FamilyName}}" required maxlength="20" autocomplete="family-name"></label>
-    <label>Date of birth <input type="date" name="p{{.Index}}_born_on" value="{{.Form.BornOn}}" required></label>
+    <label>Given name <input name="{{.Field "given_name"}}" value="{{.Form.GivenName}}" required maxlength="20" autocomplete="given-name"></label>
+    <label>Family name <input name="{{.Field "family_name"}}" value="{{.Form.FamilyName}}" required maxlength="20" autocomplete="family-name"></label>
+    <label>Date of birth <input type="date" name="{{.Field "born_on"}}" value="{{.Form.BornOn}}" required></label>
     <label>Gender
-      <select name="p{{.Index}}_gender" required>
+      <select name="{{.Field "gender"}}" required>
         <option value="">Choose…</option>
         {{range $.Genders}}<option value="{{.Value}}"{{if eq .Value $p.Form.Gender}} selected{{end}}>{{.Label}}</option>{{end}}
       </select>
     </label>
-    <label>Email <input type="email" name="p{{.Index}}_email" value="{{.Form.Email}}" required maxlength="254" autocomplete="email"></label>
-    <label>Phone <input type="tel" name="p{{.Index}}_phone_number" value="{{.Form.PhoneNumber}}" required placeholder="+12125550100" autocomplete="tel"></label>
+    <label>Email <input type="email" name="{{.Field "email"}}" value="{{.Form.Email}}" required maxlength="254" autocomplete="email"></label>
+    <label>Phone <input type="tel" name="{{.Field "phone_number"}}" value="{{.Form.PhoneNumber}}" required placeholder="+12125550100" autocomplete="tel"></label>
   </fieldset>
   {{end}}
 
@@ -75,6 +72,8 @@
   <table class="summary">
     {{range .Summary}}{{template "summary-row" .}}{{end}}
   </table>
+
+  {{if .SeatsKept}}<p class="small">Your seat choices are kept. Their price is added on the next page.</p>{{end}}
 
   <div class="actions">
     {{if .Bags}}<button type="submit" name="action" value="review" class="secondary" formnovalidate>Update total</button>{{end}}

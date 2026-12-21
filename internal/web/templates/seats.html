@@ -10,9 +10,7 @@
 {{template "problems" .Problems}}
 <form method="post" action="/book">
   {{range .Hidden}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">
-  {{end}}<input type="hidden" name="shown_amount" value="{{.ShownTotal}}">
-  <input type="hidden" name="shown_currency" value="{{.Currency}}">
-
+  {{end}}
   <p>Seats are optional. Choose one for each person on each flight, or leave “No seat” selected. Prices are in {{.Currency}}.</p>
 
   {{range .Flights}}

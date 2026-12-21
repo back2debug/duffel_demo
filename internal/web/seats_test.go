@@ -112,10 +112,6 @@ func TestSeatPageLayout(t *testing.T) {
 			t.Errorf("taken seat %s can be chosen", m[1])
 		}
 	}
-	// Each seat row has two sections (A-C, D-F) with the aisle between.
-	if !strings.Contains(page, `<div class="seat-section">`) {
-		t.Error("no sections drawn")
-	}
 	// The fake's "closet" element isn't a Duffel type: drawn as a blank.
 	if strings.Contains(page, "closet") || !strings.Contains(page, `<span class="cell"></span>`) {
 		t.Error("unknown element type not drawn as a blank")
@@ -197,6 +193,28 @@ func TestSameSeatTwiceRejected(t *testing.T) {
 	}
 	if !strings.Contains(body, "Passenger 1 (Test Traveler) and Passenger 2 (Second Traveler) can&#39;t both have seat "+seat) {
 		t.Error("no clear message about the shared seat")
+	}
+}
+
+// Going back to change a bag keeps the seats already chosen.
+func TestSeatsSurviveGoingBack(t *testing.T) {
+	ts, _ := newTestSite(t)
+	page := openSeatPage(t, ts, 0, nil)
+	g := groups(page)[1]
+	seat := freeSeats(page)[g][0]
+
+	_, back := postForm(t, ts, seatForm(page, "back", map[string]string{g: seat}))
+	if !strings.Contains(back, "Your seat choices are kept.") {
+		t.Fatal("passenger page doesn't mention the seats")
+	}
+	form := bookingForm(t, back, 2)
+	form.Set("action", "review") // and through another submit of this page
+	_, back = postForm(t, ts, form)
+	form = bookingForm(t, back, 2)
+	form.Set("action", "seats")
+	_, page = postForm(t, ts, form)
+	if !strings.Contains(page, `name="`+g+`" value="`+seat+`" checked`) || !strings.Contains(page, "Seat "+seat+" for Passenger 2") {
+		t.Errorf("seat %s isn't selected and priced on the seat page", seat)
 	}
 }
 

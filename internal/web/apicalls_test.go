@@ -57,13 +57,9 @@ func TestAPICallsPanel(t *testing.T) {
 		}
 	}
 
-	// Pages that make no calls (and the fake data) show no panel.
+	// Pages that make no calls show no panel.
 	_, home := get(t, ts, "/")
 	if strings.Contains(home, "Duffel API details") {
 		t.Error("home page shows a panel")
-	}
-	plain, _ := newTestSite(t)
-	if _, b := get(t, plain, searchQuery); strings.Contains(b, "Duffel API details") {
-		t.Error("fake data shows a panel")
 	}
 }

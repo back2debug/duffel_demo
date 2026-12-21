@@ -3,30 +3,23 @@ package web
 import (
 	"fmt"
 	"math/big"
-	"net/url"
-	"regexp"
 	"sort"
 	"strings"
 
 	"duffel_demo/internal/flights"
 )
 
-var designatorPattern = regexp.MustCompile(`^[0-9]{1,3}[A-Z]{1,2}$`)
-
 // seatPage is the step between the passenger form and booking.
 type seatPage struct {
-	Offer      offerView
-	Hidden     []hiddenField // everything from the passenger page, carried along
-	Flights    []seatFlightView
-	Summary    []summaryLine
-	ShownTotal string
-	Total      string
-	Currency   string
-	Problems   []string
-	Notice     string
+	Offer    offerView
+	Hidden   []hiddenField // the rest of the draft, carried along
+	Flights  []seatFlightView
+	Summary  []summaryLine
+	Total    string
+	Currency string
+	Problems []string
+	Notice   string
 }
-
-type hiddenField struct{ Name, Value string }
 
 // seatFlightView is one flight: either a seat picker per passenger, or a
 // note that seats can't be chosen.
@@ -63,47 +56,6 @@ type cellView struct {
 type disclosureView struct {
 	N    int
 	Text string
-}
-
-// seatField names the radio group for passenger i on a segment.
-func seatField(segmentID string, i int) string {
-	return fmt.Sprintf("seat_%s_p%d", segmentID, i)
-}
-
-// parseSeatChoices reads one seat (or none) per passenger per flight that
-// has a map, and checks them against the maps: the seat must be free for
-// that passenger, and no two passengers may share a seat on one flight.
-// Only the offer's own passengers and the maps' own segments are read.
-func parseSeatChoices(form url.Values, offer flights.Offer, maps []flights.SeatMap, l labels) ([]flights.SeatChoice, []string) {
-	var choices []flights.SeatChoice
-	var problems []string
-	for _, m := range maps {
-		flight := l.segments[m.SegmentID]
-		who := map[string]string{} // designator → passenger label, on this flight
-		for i, p := range offer.Passengers {
-			d := strings.TrimSpace(form.Get(seatField(m.SegmentID, i)))
-			if d == "" {
-				continue // skipped
-			}
-			name := l.passengers[p.ID]
-			if !designatorPattern.MatchString(d) {
-				problems = append(problems, fmt.Sprintf("%s: choose a seat from the map for %s.", flight, name))
-				continue
-			}
-			if other, dup := who[d]; dup {
-				problems = append(problems, fmt.Sprintf("%s: %s and %s can't both have seat %s. Choose another seat for one of them.", flight, other, name, d))
-				continue
-			}
-			c := flights.SeatChoice{PassengerID: p.ID, SegmentID: m.SegmentID, Designator: d}
-			if _, err := flights.ResolveSeats([]flights.SeatMap{m}, []flights.SeatChoice{c}); err != nil {
-				problems = append(problems, fmt.Sprintf("%s: seat %s isn't available for %s. Choose another seat.", flight, d, name))
-				continue
-			}
-			who[d] = name
-			choices = append(choices, c)
-		}
-	}
-	return choices, problems
 }
 
 // newSeatFlights builds a picker per passenger for every flight with a map,
@@ -236,34 +188,6 @@ func seatSummaryLines(seats []flights.SeatChoice, services []flights.SeatService
 		})
 	}
 	return lines
-}
-
-// carriedFields are the passenger page's inputs, repeated as hidden fields
-// on the seat page. They're validated again when the booking is made.
-func carriedFields(offer flights.Offer, forms []passengerForm, bags []flights.BagSelection, token string) []hiddenField {
-	h := []hiddenField{{"offer_id", offer.ID}, {"form_token", token}}
-	for i, f := range forms {
-		p := fmt.Sprintf("p%d_", i)
-		h = append(h,
-			hiddenField{p + "title", f.Title}, hiddenField{p + "given_name", f.GivenName},
-			hiddenField{p + "family_name", f.FamilyName}, hiddenField{p + "born_on", f.BornOn},
-			hiddenField{p + "gender", f.Gender}, hiddenField{p + "email", f.Email},
-			hiddenField{p + "phone_number", f.PhoneNumber})
-	}
-	for _, b := range bags {
-		h = append(h, hiddenField{bagFieldName(b.ID), fmt.Sprint(b.Quantity)})
-	}
-	return h
-}
-
-func passengerNames(forms []passengerForm) []string {
-	names := make([]string, len(forms))
-	for i, f := range forms {
-		if f.GivenName != "" || f.FamilyName != "" {
-			names[i] = fmt.Sprintf("Passenger %d (%s %s)", i+1, f.GivenName, f.FamilyName)
-		}
-	}
-	return names
 }
 
 func bookedSeatLines(b flights.Booking) []string {

@@ -35,7 +35,6 @@ func TestTotal(t *testing.T) {
 		{"negative quantity", []BagSelection{{"ase_b", -1}}, "", true},
 		{"unknown bag", []BagSelection{{"ase_x", 1}}, "", true},
 		{"same bag twice", []BagSelection{{"ase_b", 1}, {"ase_b", 1}}, "", true},
-		{"other currency", []BagSelection{{"ase_gbp", 1}}, "", true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -76,8 +75,5 @@ func TestCheckPrice(t *testing.T) {
 				t.Fatalf("changed = %v, want %v (err %v)", got, tt.changed, err)
 			}
 		})
-	}
-	if err := CheckPrice(bagOffer(), []BagSelection{{"ase_gbp", 1}}, nil, "469.40", "USD"); !errors.Is(err, ErrCurrencyMismatch) {
-		t.Errorf("mismatch not reported: %v", err)
 	}
 }

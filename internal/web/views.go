@@ -62,29 +62,21 @@ type offerPage struct {
 	Passengers []passengerFields
 	Titles     []option
 	Genders    []option
-	Token      string
 	Problems   []string
+	Hidden     []hiddenField // the rest of the draft, carried along
+	SeatsKept  bool          // seats were chosen; their price isn't in Total
 
-	Included   []includedView // bags already in the fare
-	Bags       []bagView      // extra bags for sale; empty means none
-	Summary    []summaryLine
-	ShownTotal string // the total in Summary, raw; sent back as shown_amount
-	Total      string // the same, for display
+	Included []includedView // bags already in the fare
+	Bags     []bagView      // extra bags for sale; empty means none
+	Summary  []summaryLine
 }
 
-// offerState is what the passenger page shows besides the offer itself.
-type offerState struct {
-	Forms    []passengerForm
-	Bags     []flights.BagSelection
+// draftState is what the passenger and seat pages show besides the offer.
+type draftState struct {
+	Draft    bookingDraft
 	Token    string
 	Problems []string
 	Notice   string
-}
-
-type passengerFields struct {
-	Index  int // used in field names: p0_given_name
-	Number int // shown to the user: Passenger 1
-	Form   passengerForm
 }
 
 type confirmationPage struct {
@@ -116,32 +108,32 @@ func (s *Server) homePage(f searchForm, problems []string) homePage {
 	return homePage{Form: f, Problems: problems, Cabins: cabins, Times: times, Today: s.today().Format(dateLayout)}
 }
 
-func (s *Server) offerPage(o flights.Offer, st offerState) offerPage {
+func (s *Server) offerPage(o flights.Offer, st draftState) offerPage {
+	d := st.Draft
 	page := offerPage{
-		Notice:   st.Notice,
-		Offer:    newOfferView(o),
-		Titles:   titleOptions(),
-		Genders:  genderOptions(),
-		Token:    st.Token,
-		Problems: st.Problems,
-		Included: newIncludedViews(o),
-		Bags:     newBagViews(o, st.Bags),
+		Notice:    st.Notice,
+		Offer:     newOfferView(o),
+		Titles:    titleOptions(),
+		Genders:   genderOptions(),
+		Problems:  st.Problems,
+		Included:  newIncludedViews(o),
+		Bags:      newBagViews(o, d.Bags),
+		SeatsKept: len(d.Seats) > 0,
 	}
-	for i, f := range st.Forms {
+	for i, f := range d.Passengers {
 		page.Passengers = append(page.Passengers, passengerFields{Index: i, Number: i + 1, Form: f})
 	}
 
-	total, err := flights.Total(o, st.Bags, nil)
+	total, err := flights.Total(o, d.Bags, nil)
 	if err != nil {
 		// A bag that can't be added (another currency, say): show the
 		// problem and price the flight alone.
 		page.Problems = append(page.Problems, "Extra bags: "+bagProblem(err))
-		st.Bags = nil
+		d.Bags = nil
 		total = o.TotalAmount
 	}
-	page.Summary = newSummary(o, st.Bags, total)
-	page.ShownTotal = total
-	page.Total = formatMoney(total, o.TotalCurrency)
+	page.Summary = newSummary(o, d.Bags, total)
+	page.Hidden = d.passengerPageFields(o, st.Token, total)
 	return page
 }
 

@@ -2,9 +2,7 @@ package web
 
 import (
 	"fmt"
-	"net/url"
 	"sort"
-	"strconv"
 	"strings"
 
 	"duffel_demo/internal/flights"
@@ -12,7 +10,7 @@ import (
 
 // bagView is one extra bag option as the passenger page shows it.
 type bagView struct {
-	Field      string // form field name: "bag_" + service ID
+	Field      string // form field name
 	Label      string // "Checked bag, up to 23 kg"
 	For        string // "Passenger 1"
 	Flights    string // "LHR → JFK (ZZ0101)"
@@ -39,29 +37,6 @@ type summaryLine struct {
 type bookedBagView struct {
 	Label, For, Flights, Price string
 	Quantity                   int
-}
-
-func bagFieldName(id string) string { return "bag_" + id }
-
-// parseBagSelection reads a quantity for each of the offer's bags. Only the
-// offer's own bags are read; anything else in the form is ignored. An empty
-// or missing field means none.
-func parseBagSelection(form url.Values, offer flights.Offer) ([]flights.BagSelection, []string) {
-	var sel []flights.BagSelection
-	var problems []string
-	for _, b := range offer.Bags {
-		raw := strings.TrimSpace(form.Get(bagFieldName(b.ID)))
-		if raw == "" || raw == "0" {
-			continue
-		}
-		n, err := strconv.Atoi(raw)
-		if err != nil || n < 0 || n > b.MaxQuantity {
-			problems = append(problems, fmt.Sprintf("Extra bags: choose from 0 to %d for each bag.", b.MaxQuantity))
-			continue
-		}
-		sel = append(sel, flights.BagSelection{ID: b.ID, Quantity: n})
-	}
-	return sel, problems
 }
 
 // labels maps the offer's passenger and segment IDs to names for display.
@@ -134,7 +109,7 @@ func newBagViews(o flights.Offer, sel []flights.BagSelection) []bagView {
 	var views []bagView
 	for _, b := range o.Bags {
 		v := bagView{
-			Field:    bagFieldName(b.ID),
+			Field:    bagField(b.ID),
 			Label:    bagLabel(b.Type, b.MaxWeightKg),
 			For:      l.join(b.PassengerIDs, l.passengers),
 			Flights:  l.join(b.SegmentIDs, l.segments),

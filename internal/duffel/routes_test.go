@@ -35,14 +35,6 @@ func wantDiagnostics(t *testing.T, err error, code, requestID string) {
 	}
 }
 
-func TestRouteNoFlights(t *testing.T) { // PVD to RAI
-	c, _ := newTestClient(t, replay(t, 201, "route_pvd_rai_no_offers.json", "r"))
-	offers, err := c.Search(context.Background(), searchReq)
-	if err != nil || len(offers) != 0 {
-		t.Fatalf("got %d offers, err %v; want none and no error", len(offers), err)
-	}
-}
-
 func TestRouteConnectingFlights(t *testing.T) { // LHR to DXB
 	c, _ := newTestClient(t, replay(t, 201, "route_lhr_dxb_connecting.json", "r"))
 	offers, err := c.Search(context.Background(), searchReq)

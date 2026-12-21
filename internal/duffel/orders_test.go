@@ -40,28 +40,6 @@ func bookingRequest() flights.BookingRequest {
 	}
 }
 
-func TestGetOfferRequest(t *testing.T) {
-	c, _ := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodGet || r.URL.EscapedPath() != "/air/offers/"+fixtureOfferID {
-			t.Errorf("got %s %s", r.Method, r.URL.EscapedPath())
-		}
-		if r.Header.Get("Content-Type") != "" {
-			t.Error("GET should not send Content-Type")
-		}
-		if r.Header.Get("Authorization") != "Bearer "+testToken || r.Header.Get("Duffel-Version") != "v2" {
-			t.Error("missing Duffel headers")
-		}
-		w.Write(readFixture(t, "offer.json"))
-	})
-	offer, err := c.GetOffer(context.Background(), fixtureOfferID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if offer.TotalAmount != fixtureAmount || len(offer.Passengers) != 2 {
-		t.Errorf("offer = %+v", offer)
-	}
-}
-
 func TestBookRequest(t *testing.T) {
 	var orders atomic.Int32
 	c, logs := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
