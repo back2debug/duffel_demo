@@ -275,7 +275,7 @@ func (s *Server) book(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	booking, err := s.provider.Book(r.Context(), req)
+	booking, err := flights.Book(r.Context(), s.provider, req)
 	var priceChanged *flights.PriceChangedError
 	switch {
 	case errors.As(err, &priceChanged), errors.Is(err, flights.ErrSeatUnavailable):
@@ -431,7 +431,7 @@ func (s *Server) reshowSeats(w http.ResponseWriter, r *http.Request, req flights
 	st.Token = s.tokens.issue(offer.ID)
 	if pc != nil {
 		st.Notice = fmt.Sprintf("The total for your choices is %s, not the %s shown before. Nothing has been booked. Check the total and press Book again.",
-			formatMoney(pc.Total, offer.TotalCurrency), formatMoney(req.ExpectedAmount, req.ExpectedCurrency))
+			formatMoney(pc.Total, pc.Currency), formatMoney(req.ExpectedAmount, req.ExpectedCurrency))
 	} else {
 		st.Notice = "A seat you chose is no longer available. Nothing has been booked. Choose again, then press Book."
 	}

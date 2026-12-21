@@ -100,7 +100,7 @@ func TestBookWithBag(t *testing.T) {
 		ExpectedAmount:   "474.40", // 454.40 + 20.00
 		ExpectedCurrency: "USD",
 	}
-	booking, err := c.Book(context.Background(), req)
+	booking, err := flights.Book(context.Background(), c, req)
 	if err != nil {
 		t.Fatal(err)
 	}

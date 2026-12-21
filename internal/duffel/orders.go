@@ -123,48 +123,25 @@ func offerGone(err error) bool {
 		apiErr.hasCode("offer_expired") || apiErr.hasCode("offer_no_longer_available")
 }
 
-// Book fetches the offer (and seat maps, if seats were chosen) once more,
-// checks the total is still the one the customer saw, then creates an
-// instant order paid from the Duffel balance.
+// PlaceOrder creates an instant order paid from the Duffel balance.
 //
 // It never retries. If the outcome can't be known (timeout, dropped
 // connection, 202 Accepted, or a 5xx other than 503) the error wraps
 // flights.ErrOutcomeUnknown: the order may exist, so the caller must not try
 // again blindly.
-func (c *Client) Book(ctx context.Context, req flights.BookingRequest) (flights.Booking, error) {
-	offer, seats, err := c.quote(ctx, req)
-	if err != nil {
-		return flights.Booking{}, fmt.Errorf("book: %w", err)
-	}
-	// The total from Duffel's prices now, for the bags and seats chosen. This
-	// is also where a bag or seat in another currency stops the booking.
-	if err := flights.CheckPrice(offer, req.Bags, seats, req.ExpectedAmount, req.ExpectedCurrency); err != nil {
-		return flights.Booking{}, fmt.Errorf("book: %w", err)
-	}
-	total, err := flights.Total(offer, req.Bags, seats)
-	if err != nil {
-		return flights.Booking{}, fmt.Errorf("book: %w", err)
-	}
-	if len(req.Passengers) != len(offer.Passengers) {
-		return flights.Booking{}, fmt.Errorf("book: got %d passengers, offer has %d", len(req.Passengers), len(offer.Passengers))
-	}
-
+func (c *Client) PlaceOrder(ctx context.Context, req flights.OrderRequest) (flights.Booking, error) {
 	body := orderBody{
 		Type:           "instant",
-		SelectedOffers: []string{offer.ID},
-		// Pay exactly what Duffel's current prices add up to.
-		Payments: []paymentJSON{{Type: "balance", Currency: offer.TotalCurrency, Amount: total}},
+		SelectedOffers: []string{req.Offer.ID},
+		Payments:       []paymentJSON{{Type: "balance", Currency: req.Offer.TotalCurrency, Amount: req.Amount}},
 	}
 	for _, b := range req.Bags {
 		body.Services = append(body.Services, orderService{ID: b.ID, Quantity: b.Quantity})
 	}
-	for _, s := range seats {
-		body.Services = append(body.Services, orderService{ID: s.ID, Quantity: 1}) // a seat is always 1
+	for _, s := range req.Seats {
+		body.Services = append(body.Services, orderService{ID: s.Service.ID, Quantity: 1}) // a seat is always 1
 	}
-	for i, p := range req.Passengers {
-		if p.ID != offer.Passengers[i].ID {
-			return flights.Booking{}, fmt.Errorf("book: passenger %d id doesn't match the offer", i)
-		}
+	for _, p := range req.Passengers {
 		body.Passengers = append(body.Passengers, orderPassenger{
 			ID:          p.ID,
 			Title:       p.Title,
@@ -180,7 +157,7 @@ func (c *Client) Book(ctx context.Context, req flights.BookingRequest) (flights.
 	var o orderJSON
 	status, err := c.do(ctx, orderTimeout, "POST", "/air/orders", nil, body, &o)
 	if err != nil {
-		return flights.Booking{}, c.orderError(ctx, req, status, err)
+		return flights.Booking{}, orderError(status, err)
 	}
 	if status == http.StatusAccepted {
 		return flights.Booking{}, fmt.Errorf("create order: 202 Accepted, order still pending: %w", flights.ErrOutcomeUnknown)
@@ -194,31 +171,9 @@ func (c *Client) Book(ctx context.Context, req flights.BookingRequest) (flights.
 	return booking, nil
 }
 
-// quote fetches the offer, and the seat maps if seats were chosen, and
-// finds each chosen seat's service. Everything comes fresh from Duffel, so a
-// seat that has been taken since the customer saw it is caught here.
-func (c *Client) quote(ctx context.Context, req flights.BookingRequest) (flights.Offer, []flights.SeatService, error) {
-	offer, err := c.getOffer(ctx, req.OfferID)
-	if err != nil {
-		return flights.Offer{}, nil, fmt.Errorf("refresh offer: %w", err)
-	}
-	if len(req.Seats) == 0 {
-		return offer, nil, nil
-	}
-	maps, err := c.seatMaps(ctx, offer)
-	if err != nil {
-		return flights.Offer{}, nil, fmt.Errorf("refresh seat maps: %w", err)
-	}
-	seats, err := flights.ResolveSeats(maps, req.Seats)
-	if err != nil {
-		return flights.Offer{}, nil, fmt.Errorf("check seats: %w", err)
-	}
-	return offer, seats, nil
-}
-
 // orderError explains a failed POST /air/orders. Only the first case can
 // hide a real booking; every other case means Duffel made no order.
-func (c *Client) orderError(ctx context.Context, req flights.BookingRequest, status int, err error) error {
+func orderError(status int, err error) error {
 	if outcomeUnknown(status, err) {
 		return fmt.Errorf("create order: %w: %w", flights.ErrOutcomeUnknown, err)
 	}
@@ -228,15 +183,7 @@ func (c *Client) orderError(ctx context.Context, req flights.BookingRequest, sta
 	case apiErr.hasCode("insufficient_balance"):
 		return fmt.Errorf("create order: %w: %w", flights.ErrInsufficientBalance, err)
 	case apiErr.hasCode("price_changed"):
-		// Duffel asks us to fetch the offer again. If its price really moved,
-		// show the customer the new one; that's not a booking failure.
-		fresh, seats, ferr := c.quote(ctx, req)
-		if ferr == nil {
-			if perr := flights.CheckPrice(fresh, req.Bags, seats, req.ExpectedAmount, req.ExpectedCurrency); perr != nil {
-				return fmt.Errorf("create order: %w", perr)
-			}
-		}
-		return fmt.Errorf("create order: %w", err)
+		return fmt.Errorf("create order: %w: %w", flights.ErrOrderPriceChanged, err)
 	case offerGone(err):
 		return fmt.Errorf("create order: %w: %w", flights.ErrOfferNotFound, err)
 	}

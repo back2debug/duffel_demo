@@ -104,7 +104,7 @@ func TestBookRequest(t *testing.T) {
 		}
 	})
 
-	booking, err := c.Book(context.Background(), bookingRequest())
+	booking, err := flights.Book(context.Background(), c, bookingRequest())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -180,7 +180,7 @@ func TestBookOutcomes(t *testing.T) {
 				ctx, cancel = context.WithTimeout(ctx, 200*time.Millisecond)
 				defer cancel()
 			}
-			_, err := c.Book(ctx, bookingRequest())
+			_, err := flights.Book(ctx, c, bookingRequest())
 
 			if tt.wantOK != (err == nil) {
 				t.Fatalf("err = %v, want ok=%v", err, tt.wantOK)
@@ -193,4 +193,18 @@ func TestBookOutcomes(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestPlaceOrderPriceChanged(t *testing.T) {
+	c, _ := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusUnprocessableEntity)
+		io.WriteString(w, `{"errors":[{"type":"invalid_state_error","code":"price_changed"}],"meta":{"status":422,"request_id":"req_pc"}}`)
+	})
+	_, err := c.PlaceOrder(context.Background(), flights.OrderRequest{
+		Offer: flights.Offer{ID: fixtureOfferID, TotalCurrency: fixtureCurrency}, Amount: fixtureAmount,
+	})
+	if !errors.Is(err, flights.ErrOrderPriceChanged) || errors.Is(err, flights.ErrOutcomeUnknown) {
+		t.Errorf("err = %v, want ErrOrderPriceChanged only", err)
+	}
+	wantDiagnostics(t, err, "price_changed", "req_pc")
 }

@@ -225,3 +225,47 @@ func TestSeatMapsUnavailableStillBooks(t *testing.T) {
 		t.Fatalf("status %d, want a booking without seats", resp.StatusCode)
 	}
 }
+
+// seatLostOnOrder refuses the order on price, and from then on has no free
+// seats.
+type seatLostOnOrder struct {
+	*fake.Provider
+	refused bool
+}
+
+func (p *seatLostOnOrder) PlaceOrder(context.Context, flights.OrderRequest) (flights.Booking, error) {
+	p.refused = true
+	return flights.Booking{}, flights.ErrOrderPriceChanged
+}
+
+func (p *seatLostOnOrder) SeatMaps(ctx context.Context, offer flights.Offer) ([]flights.SeatMap, error) {
+	maps, err := p.Provider.SeatMaps(ctx, offer)
+	if err != nil || !p.refused {
+		return maps, err
+	}
+	var full []flights.SeatMap
+	for _, m := range maps {
+		full = append(full, flights.SeatMap{SegmentID: m.SegmentID}) // same flight, nothing to pick
+	}
+	return full, nil
+}
+
+func TestSeatLostWhenOrderRefusedAsksAgain(t *testing.T) {
+	now := func() time.Time { return testToday.Add(12 * time.Hour) }
+	site, err := New(&seatLostOnOrder{Provider: fake.New(now)}, slog.New(slog.DiscardHandler), now, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ts := httptest.NewServer(site.Handler())
+	defer ts.Close()
+
+	page := openSeatPage(t, ts, 0, nil)
+	g := groups(page)[0]
+	choice := map[string]string{g: freeSeats(page)[g][0]}
+	_, page = postForm(t, ts, seatForm(page, "seat_review", choice))
+	resp, body := postForm(t, ts, seatForm(page, "book", choice))
+	if resp.StatusCode != http.StatusConflict || !strings.Contains(body, "<h1>Choose seats</h1>") ||
+		!strings.Contains(body, "A seat you chose is no longer available. Nothing has been booked.") {
+		t.Fatalf("status %d, want the seat page again with the reason", resp.StatusCode)
+	}
+}

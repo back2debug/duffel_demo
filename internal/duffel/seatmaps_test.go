@@ -1,13 +1,10 @@
 package duffel
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
-	"errors"
 	"io"
 	"net/http"
-	"sync/atomic"
 	"testing"
 	"time"
 
@@ -30,7 +27,6 @@ type seatServer struct {
 	t        *testing.T
 	offer    string // fixture names
 	seatMaps []byte
-	orders   atomic.Int32
 	order    []byte // last order body
 }
 
@@ -41,7 +37,6 @@ func (s *seatServer) handler(w http.ResponseWriter, r *http.Request) {
 	case r.Method == http.MethodGet:
 		w.Write(readFixture(s.t, s.offer))
 	default:
-		s.orders.Add(1)
 		s.order, _ = io.ReadAll(r.Body)
 		w.WriteHeader(http.StatusCreated)
 		w.Write(readFixture(s.t, "order.json"))
@@ -116,7 +111,7 @@ func TestBookWithSeatsAndBag(t *testing.T) {
 		ExpectedAmount:   "499.02", // 439.02 + 20.00 bag + 2 × 20.00 seats
 		ExpectedCurrency: "USD",
 	}
-	if _, err := c.Book(context.Background(), req); err != nil {
+	if _, err := flights.Book(context.Background(), c, req); err != nil {
 		t.Fatal(err)
 	}
 	var body struct {
@@ -131,30 +126,6 @@ func TestBookWithSeatsAndBag(t *testing.T) {
 	}
 	if body.Data.Payments[0].Amount != "499.02" {
 		t.Errorf("paid %s, want 499.02", body.Data.Payments[0].Amount)
-	}
-}
-
-func TestBookSeatTakenMeanwhile(t *testing.T) {
-	c, s := newSeatClient(t, "offer_seats_lhr_jfk.json", "seat_maps_lhr_jfk.json")
-	// 28C was free when chosen; by booking time its services are gone.
-	before := s.seatMaps
-	s.seatMaps = bytes.Replace(s.seatMaps, []byte(`"available_services":[{"passenger_id":"pas_0000BDaSTIMKNuA1XeR6wO","total_currency":"USD","total_amount":"20.00","id":"`+seat28CA+`"}`),
-		[]byte(`"available_services":[{"passenger_id":"pas_0000BDaSTIMKNuA1XeR6wX","total_currency":"USD","total_amount":"20.00","id":"`+seat28CA+`"}`), 1)
-	if bytes.Equal(before, s.seatMaps) {
-		t.Fatal("fixture edit didn't apply")
-	}
-	_, err := c.Book(context.Background(), flights.BookingRequest{
-		OfferID:          jfkOffer,
-		Passengers:       []flights.PassengerDetails{{ID: jfkPaxA}, {ID: jfkPaxB}},
-		Seats:            []flights.SeatChoice{{PassengerID: jfkPaxA, SegmentID: jfkSegment, Designator: "28C"}},
-		ExpectedAmount:   "459.02",
-		ExpectedCurrency: "USD",
-	})
-	if !errors.Is(err, flights.ErrSeatUnavailable) {
-		t.Fatalf("got %v, want ErrSeatUnavailable", err)
-	}
-	if s.orders.Load() != 0 {
-		t.Error("an order was sent")
 	}
 }
 

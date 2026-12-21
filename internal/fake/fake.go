@@ -144,29 +144,17 @@ func (p *Provider) stored(ctx context.Context, offerID string) (storedOffer, err
 	return s, nil
 }
 
-// Book confirms the offer. Passenger IDs must match the offer's.
-func (p *Provider) Book(ctx context.Context, req flights.BookingRequest) (flights.Booking, error) {
-	s, err := p.stored(ctx, req.OfferID)
-	if err != nil {
-		return flights.Booking{}, fmt.Errorf("fake book: %w", err)
-	}
-	offer := s.offer
-	seats, err := flights.ResolveSeats(s.seatMaps, req.Seats)
-	if err != nil {
-		return flights.Booking{}, fmt.Errorf("fake book: %w", err)
-	}
-	if err := flights.CheckPrice(offer, req.Bags, seats, req.ExpectedAmount, req.ExpectedCurrency); err != nil {
-		return flights.Booking{}, fmt.Errorf("fake book: %w", err)
-	}
-	total, err := flights.Total(offer, req.Bags, seats)
-	if err != nil {
-		return flights.Booking{}, fmt.Errorf("fake book: %w", err)
+// PlaceOrder confirms the booking, unless the offer has expired.
+func (p *Provider) PlaceOrder(ctx context.Context, req flights.OrderRequest) (flights.Booking, error) {
+	offer := req.Offer
+	if _, err := p.stored(ctx, offer.ID); err != nil {
+		return flights.Booking{}, fmt.Errorf("fake place order: %w", err)
 	}
 	var bookedSeats []flights.BookedSeat
-	for i, c := range req.Seats {
+	for _, s := range req.Seats {
 		bookedSeats = append(bookedSeats, flights.BookedSeat{
-			PassengerID: c.PassengerID, SegmentID: c.SegmentID, Designator: c.Designator,
-			Amount: seats[i].Amount, Currency: seats[i].Currency,
+			PassengerID: s.PassengerID, SegmentID: s.SegmentID, Designator: s.Designator,
+			Amount: s.Service.Amount, Currency: s.Service.Currency,
 		})
 	}
 	var bags []flights.BookedBag
@@ -181,22 +169,15 @@ func (p *Provider) Book(ctx context.Context, req flights.BookingRequest) (flight
 			}
 		}
 	}
-	if len(req.Passengers) != len(offer.Passengers) {
-		return flights.Booking{}, fmt.Errorf("fake book: got %d passengers, offer has %d", len(req.Passengers), len(offer.Passengers))
-	}
-
 	booked := make([]flights.BookedPassenger, len(req.Passengers))
 	for i, pd := range req.Passengers {
-		if pd.ID != offer.Passengers[i].ID {
-			return flights.Booking{}, fmt.Errorf("fake book: passenger %d has unknown id", i)
-		}
 		booked[i] = flights.BookedPassenger{ID: pd.ID, Title: pd.Title, GivenName: pd.GivenName, FamilyName: pd.FamilyName}
 	}
 
 	return flights.Booking{
 		ID:               newID("ord_fake"),
 		BookingReference: strings.ToUpper(randomHex(3)),
-		TotalAmount:      total,
+		TotalAmount:      req.Amount,
 		TotalCurrency:    offer.TotalCurrency,
 		Slices:           offer.Slices,
 		Passengers:       booked,

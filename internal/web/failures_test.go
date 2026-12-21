@@ -24,7 +24,7 @@ func (e diagErr) RequestID() string { return e.requestID }
 // stubProvider wraps the fake provider and fails whichever step is set.
 type stubProvider struct {
 	*fake.Provider
-	searchErr, getErr, bookErr error
+	searchErr, getErr, orderErr error
 }
 
 func (p stubProvider) Search(ctx context.Context, req flights.SearchRequest) ([]flights.Offer, error) {
@@ -41,11 +41,11 @@ func (p stubProvider) GetOffer(ctx context.Context, id string) (flights.Offer, e
 	return p.Provider.GetOffer(ctx, id)
 }
 
-func (p stubProvider) Book(ctx context.Context, req flights.BookingRequest) (flights.Booking, error) {
-	if p.bookErr != nil {
-		return flights.Booking{}, p.bookErr
+func (p stubProvider) PlaceOrder(ctx context.Context, req flights.OrderRequest) (flights.Booking, error) {
+	if p.orderErr != nil {
+		return flights.Booking{}, p.orderErr
 	}
-	return p.Provider.Book(ctx, req)
+	return p.Provider.PlaceOrder(ctx, req)
 }
 
 func TestFailurePages(t *testing.T) {
@@ -68,10 +68,10 @@ func TestFailurePages(t *testing.T) {
 		{"search failed", stubProvider{searchErr: duffelErr("airline_internal")}, "search", 502, "Search failed", "airline_internal"},
 		{"offer gone", stubProvider{getErr: wrap(flights.ErrOfferNotFound, "offer_no_longer_available")}, "offer", 404, "Offer no longer available", "offer_no_longer_available"},
 		{"offer lookup failed", stubProvider{getErr: duffelErr("internal_server_error")}, "offer", 502, "Offer unavailable", "internal_server_error"},
-		{"order fails", stubProvider{bookErr: wrap(flights.ErrOutcomeUnknown, "airline_unknown")}, "book", 502, "Booking not confirmed", "airline_unknown"},
-		{"insufficient balance", stubProvider{bookErr: wrap(flights.ErrInsufficientBalance, "insufficient_balance")}, "book", 402, "Payment failed", "insufficient_balance"},
-		{"offer gone at order", stubProvider{bookErr: wrap(flights.ErrOfferNotFound, "offer_expired")}, "book", 404, "Offer no longer available", "offer_expired"},
-		{"order refused", stubProvider{bookErr: duffelErr("order_not_created")}, "book", 502, "Booking failed", "order_not_created"},
+		{"order fails", stubProvider{orderErr: wrap(flights.ErrOutcomeUnknown, "airline_unknown")}, "book", 502, "Booking not confirmed", "airline_unknown"},
+		{"insufficient balance", stubProvider{orderErr: wrap(flights.ErrInsufficientBalance, "insufficient_balance")}, "book", 402, "Payment failed", "insufficient_balance"},
+		{"offer gone at order", stubProvider{orderErr: wrap(flights.ErrOfferNotFound, "offer_expired")}, "book", 404, "Offer no longer available", "offer_expired"},
+		{"order refused", stubProvider{orderErr: duffelErr("order_not_created")}, "book", 502, "Booking failed", "order_not_created"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -104,7 +104,7 @@ func TestFailurePages(t *testing.T) {
 			case "offer":
 				resp, body = get(t, ts, "/offers/"+offerID)
 			case "book":
-				// The stub only fails Book, so the offer page and form are real.
+				// The stub only fails PlaceOrder, so the offer page and form are real.
 				_, page := get(t, ts, "/offers/"+offerID)
 				resp, body = postForm(t, ts, bookingForm(t, page, 1))
 			}

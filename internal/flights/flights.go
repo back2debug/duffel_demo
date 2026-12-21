@@ -6,20 +6,23 @@ package flights
 import (
 	"context"
 	"errors"
-	"fmt"
 	"time"
 )
 
-// Provider is a source of flight offers that can also create bookings.
+// Provider is a source of flight offers that can also place orders.
+// To book, call Book: it runs the checks that must come before PlaceOrder.
 type Provider interface {
 	Search(ctx context.Context, req SearchRequest) ([]Offer, error)
 	GetOffer(ctx context.Context, offerID string) (Offer, error)
-	Book(ctx context.Context, req BookingRequest) (Booking, error)
 	// SeatMaps returns one map per flight that has one. No maps is not an
 	// error: seats aren't offered on every flight. The offer must come from
 	// GetOffer in the same request: its flights and passengers are used to
 	// check the maps, and it isn't fetched again.
 	SeatMaps(ctx context.Context, offer Offer) ([]SeatMap, error)
+	// PlaceOrder creates and pays for one order. It must send the order at
+	// most once, return ErrOutcomeUnknown if the order might exist despite a
+	// failure, and ErrOrderPriceChanged if it was refused on price.
+	PlaceOrder(ctx context.Context, req OrderRequest) (Booking, error)
 }
 
 // ErrOfferNotFound means the offer does not exist or has expired.
@@ -46,18 +49,6 @@ var ErrInsufficientBalance = errors.New("insufficient balance")
 type Diagnostics interface {
 	ErrorCode() string
 	RequestID() string
-}
-
-// PriceChangedError means the current total (offer plus chosen bags and
-// seats) differs from the total the customer saw. Nothing was booked. Offer
-// is the fresh offer and Total its fresh total for the same choices.
-type PriceChangedError struct {
-	Offer Offer
-	Total string
-}
-
-func (e *PriceChangedError) Error() string {
-	return fmt.Sprintf("price changed to %s %s", e.Offer.TotalCurrency, e.Total)
 }
 
 // Cabin is one of Duffel's four cabin classes.
@@ -213,18 +204,6 @@ type Segment struct {
 // provider and must be sent back when booking.
 type OfferPassenger struct {
 	ID string
-}
-
-// BookingRequest asks to book one offer for the given passengers.
-type BookingRequest struct {
-	OfferID    string
-	Passengers []PassengerDetails
-	Bags       []BagSelection // extra bags; quantities above zero only
-	Seats      []SeatChoice   // at most one per passenger per flight
-	// The total the customer agreed to, bags and seats included. Book
-	// refuses if the current total is different.
-	ExpectedAmount   string
-	ExpectedCurrency string
 }
 
 // PassengerDetails fills one passenger slot on the offer.

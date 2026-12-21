@@ -78,7 +78,7 @@ func CheckPrice(offer Offer, bags []BagSelection, seats []SeatService, expectedA
 	want, ok := new(big.Rat).SetString(expectedAmount)
 	got, _ := new(big.Rat).SetString(total)
 	if !ok || want.Cmp(got) != 0 || expectedCurrency != offer.TotalCurrency {
-		return &PriceChangedError{Offer: offer, Total: total}
+		return &PriceChangedError{Total: total, Currency: offer.TotalCurrency}
 	}
 	return nil
 }

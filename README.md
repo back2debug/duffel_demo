@@ -53,7 +53,7 @@ The tests need no token or network. They use saved Duffel responses in `internal
 
 ```
 main.go             startup: reads the env vars, picks Duffel or fake data
-internal/flights/   the app's own types and rules (prices, seats, times)
+internal/flights/   the app's own types and rules (prices, seats, times, booking)
 internal/duffel/    Duffel API client: the only code that sees the token
 internal/fake/      made-up flights for running without a token
 internal/web/       pages, forms, templates and CSS
