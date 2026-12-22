@@ -15,6 +15,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"duffel_demo/internal/webhook"
 )
 
 // canary is a made-up token. If it shows up anywhere the browser or the
@@ -334,5 +336,27 @@ func TestNoTokenUsesFakeData(t *testing.T) {
 	resp.Body.Close()
 	if !bytes.Contains(body, []byte("Fake data")) {
 		t.Error("no fake data banner without a token")
+	}
+}
+
+func TestWebhookRoute(t *testing.T) {
+	site, err := newApp("", &http.Client{}, slog.New(slog.DiscardHandler), time.Now, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	handler := withWebhooks(site, webhook.New("secret", io.Discard, slog.New(slog.DiscardHandler)))
+	for _, tt := range []struct {
+		method, path string
+		want         int
+	}{
+		{"POST", "/webhooks/duffel", 400}, // reaches the receiver, which wants a signature
+		{"GET", "/webhooks/duffel", 404},
+		{"GET", "/", 200},
+	} {
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, httptest.NewRequest(tt.method, tt.path, nil))
+		if rec.Code != tt.want {
+			t.Errorf("%s %s: status %d, want %d", tt.method, tt.path, rec.Code, tt.want)
+		}
 	}
 }

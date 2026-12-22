@@ -158,8 +158,9 @@ func isTimeout(status int, err error) bool {
 //
 // in, if not nil, is sent as {"data": in}. On a 2xx response the body's
 // "data" object is decoded into out, except for 202 Accepted, which means
-// Duffel is still working on it and has no data yet. Anything else becomes an
-// *APIError. It returns the HTTP status, or 0 if no response arrived.
+// Duffel is still working on it and has no data yet. A nil out means no data
+// is expected, so the body is ignored. Anything else becomes an *APIError. It
+// returns the HTTP status, or 0 if no response arrived.
 func (c *Client) do(ctx context.Context, timeout time.Duration, method, path string, query url.Values, in, out any) (int, error) {
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
@@ -244,7 +245,7 @@ func (c *Client) do(ctx context.Context, timeout time.Duration, method, path str
 		return resp.StatusCode, fmt.Errorf("%s %s: %w", method, path, apiErr)
 	}
 
-	if resp.StatusCode == http.StatusAccepted {
+	if resp.StatusCode == http.StatusAccepted || out == nil {
 		return resp.StatusCode, nil
 	}
 

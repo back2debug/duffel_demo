@@ -2,6 +2,8 @@
 //
 // With DUFFEL_DEMO_TOKEN set (a duffel_test_ token) it searches Duffel's test
 // mode. Without it, it uses fake data and says so on every page.
+//
+// It also receives Duffel's webhooks, once DUFFEL_WEBHOOK_SECRET is set.
 package main
 
 import (
@@ -19,6 +21,7 @@ import (
 	"duffel_demo/internal/fake"
 	"duffel_demo/internal/flights"
 	"duffel_demo/internal/web"
+	"duffel_demo/internal/webhook"
 )
 
 // Listen on loopback only, so nothing else on the network can reach the app.
@@ -46,6 +49,12 @@ func run(logger *slog.Logger) error {
 	if err != nil {
 		return err
 	}
+
+	secret := os.Getenv(webhook.SecretEnv)
+	if secret == "" {
+		logger.Info("no " + webhook.SecretEnv + " set: webhooks will be refused")
+	}
+	handler = withWebhooks(handler, webhook.New(secret, os.Stdout, logger))
 
 	srv := &http.Server{
 		Addr:              addr,
@@ -108,4 +117,13 @@ func newApp(token string, duffelHTTP *http.Client, logger *slog.Logger, now func
 		site.ShowAPICalls()
 	}
 	return site.Handler(), nil
+}
+
+// withWebhooks adds the webhook route next to the site. It sits outside the
+// site's own middleware, which is for browsers.
+func withWebhooks(site, receiver http.Handler) http.Handler {
+	mux := http.NewServeMux()
+	mux.Handle("POST "+webhook.Path, receiver)
+	mux.Handle("/", site)
+	return mux
 }
