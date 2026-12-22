@@ -87,7 +87,8 @@ type SearchRequest struct {
 	Destination   string
 	DepartureDate time.Time
 	ReturnDate    time.Time
-	Adults        int
+	Adults        int   // 1 or more
+	Ages          []int // of each child and infant, 0 to 17; see Travellers
 	Cabin         Cabin
 	DepartureTime TimeWindow // outbound departure; zero for any time
 	ReturnTime    TimeWindow // return departure; zero for any time
@@ -203,12 +204,70 @@ type Segment struct {
 // OfferPassenger is a passenger slot on an offer. The ID comes from the
 // provider and must be sent back when booking.
 type OfferPassenger struct {
-	ID string
+	ID   string
+	Type PassengerType // as the airline prices this passenger
+	Age  *int          // the age searched for; nil for an adult
+}
+
+// PassengerType is how an airline prices a passenger. Airlines draw the
+// lines differently: one may price a 16-year-old as an adult. See Adult,
+// Child and Infant in GLOSSARY.md for what the app itself means.
+type PassengerType string
+
+const (
+	PassengerAdult  PassengerType = "adult"
+	PassengerChild  PassengerType = "child"
+	PassengerInfant PassengerType = "infant" // under 2, on an adult's lap
+)
+
+// Searched is what the passenger was searched for as: an adult, or a child
+// or infant by age. Airlines may price an older child as an adult; it's
+// still a child here.
+func (p OfferPassenger) Searched() PassengerType {
+	switch {
+	case p.Age == nil:
+		return PassengerAdult
+	case *p.Age < 2:
+		return PassengerInfant
+	}
+	return PassengerChild
+}
+
+// Travellers counts a search's adults, children and infants.
+func (r SearchRequest) Travellers() (adults, children, infants int) {
+	for _, age := range r.Ages {
+		if age < 2 {
+			infants++
+		} else {
+			children++
+		}
+	}
+	return r.Adults, children, infants
+}
+
+// LapInfantsOnly drops the offers where a passenger searched for as an
+// infant isn't priced as one, such as an airline giving a baby its own seat
+// at a child fare. The app only books infants on a lap.
+func LapInfantsOnly(offers []Offer) []Offer {
+	var kept []Offer
+	for _, o := range offers {
+		ok := true
+		for _, p := range o.Passengers {
+			if p.Searched() == PassengerInfant && p.Type != PassengerInfant {
+				ok = false
+			}
+		}
+		if ok {
+			kept = append(kept, o)
+		}
+	}
+	return kept
 }
 
 // PassengerDetails fills one passenger slot on the offer.
 type PassengerDetails struct {
 	ID          string // from Offer.Passengers
+	LapOf       string // an infant's only: the ID of the adult whose lap they're on
 	Title       string // mr, ms, mrs, miss, dr
 	GivenName   string
 	FamilyName  string

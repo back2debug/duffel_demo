@@ -121,18 +121,23 @@ func (s *Server) search(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	shown := flights.FilterByTime(offers, req)
-	if dropped := len(offers) - len(shown); dropped > 0 {
-		s.log.InfoContext(r.Context(), "offers outside the chosen times dropped", "dropped", dropped, "kept", len(shown))
+	inTime := flights.FilterByTime(offers, req)
+	if dropped := len(offers) - len(inTime); dropped > 0 {
+		s.log.InfoContext(r.Context(), "offers outside the chosen times dropped", "dropped", dropped, "kept", len(inTime))
+	}
+	shown := flights.LapInfantsOnly(inTime)
+	if dropped := len(inTime) - len(shown); dropped > 0 {
+		s.log.InfoContext(r.Context(), "offers giving an infant their own seat dropped", "dropped", dropped, "kept", len(shown))
 	}
 	page := resultsPage{
-		Filtered:    len(offers) - len(shown),
-		Times:       timesSummary(req),
-		Origin:      req.Origin,
-		Destination: req.Destination,
-		Departure:   formatDate(req.DepartureDate),
-		Adults:      req.Adults,
-		Cabin:       req.Cabin.Label(),
+		Filtered:      len(offers) - len(inTime),
+		SeatedInfants: len(inTime) - len(shown),
+		Times:         timesSummary(req),
+		Origin:        req.Origin,
+		Destination:   req.Destination,
+		Departure:     formatDate(req.DepartureDate),
+		Travellers:    travellers(req.Travellers()),
+		Cabin:         req.Cabin.Label(),
 	}
 	if !req.ReturnDate.IsZero() {
 		page.Return = formatDate(req.ReturnDate)
@@ -167,7 +172,7 @@ func (s *Server) offer(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	s.renderOffer(w, r, http.StatusOK, offer, draftState{
-		Draft:  bookingDraft{Passengers: make([]passengerForm, len(offer.Passengers))},
+		Draft:  newDraft(offer),
 		Token:  s.tokens.issue(offer.ID),
 		Notice: notice,
 	})

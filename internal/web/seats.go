@@ -85,6 +85,9 @@ func newSeatFlights(offer flights.Offer, maps []flights.SeatMap, chosen []flight
 		}
 		sortDisclosures(v.Disclosures)
 		for i, p := range offer.Passengers {
+			if !p.TakesSeat() {
+				continue // on a lap
+			}
 			current := pick[[2]string{segID, p.ID}]
 			picker := seatPickerView{
 				Field:  seatField(segID, i),

@@ -42,6 +42,11 @@ func TestParseSearch(t *testing.T) {
 		{"PM return", with(func(f *searchForm) { f.ReturnDate = "2027-03-12"; f.ReturnTime = "pm" }), ""},
 		{"unknown time", with(func(f *searchForm) { f.DepartureTime = "noon" }), "departure time from the list"},
 		{"return time without return date", with(func(f *searchForm) { f.ReturnTime = "pm" }), "needs a return date"},
+		{"child and infant", with(func(f *searchForm) { f.Ages = [maxChildren]string{"5", "0"} }), ""},
+		{"no adult with a child", with(func(f *searchForm) { f.Adults = "0"; f.Ages[0] = "5" }), "1 to 9"},
+		{"more infants than adults", with(func(f *searchForm) { f.Ages = [maxChildren]string{"0", "1"} }), "more infants than adults"},
+		{"ten travellers", with(func(f *searchForm) { f.Adults = "6"; f.Ages = [maxChildren]string{"2", "3", "4", "5"} }), "At most 9"},
+		{"age not on the list", with(func(f *searchForm) { f.Ages[0] = "18" }), "Choose each child's age"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -57,6 +62,9 @@ func TestParseSearch(t *testing.T) {
 				got := searchForm{
 					Origin: req.Origin, Destination: req.Destination, DepartureDate: req.DepartureDate.Format(dateLayout), ReturnDate: ret,
 					Adults: strconv.Itoa(req.Adults), Cabin: string(req.Cabin), DepartureTime: req.DepartureTime.Name, ReturnTime: req.ReturnTime.Name,
+				}
+				for i, age := range req.Ages {
+					got.Ages[i] = strconv.Itoa(age)
 				}
 				if got != tt.form {
 					t.Fatalf("request not filled in: %+v", req)

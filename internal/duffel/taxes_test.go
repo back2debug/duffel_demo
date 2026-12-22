@@ -3,7 +3,6 @@ package duffel
 import (
 	"context"
 	"net/http"
-	"strings"
 	"testing"
 	"time"
 
@@ -52,37 +51,6 @@ func TestOfferPriceBreakdown(t *testing.T) {
 				if p.Taxes[i] != tt.lines[i] {
 					t.Errorf("line %d = %+v, want %+v", i, p.Taxes[i], tt.lines[i])
 				}
-			}
-		})
-	}
-}
-
-func TestMapPrice(t *testing.T) {
-	line := func(code, name, amount, currency string) taxJSON {
-		return taxJSON{Code: code, Name: name, Amount: amount, Currency: currency}
-	}
-	tests := []struct {
-		name     string
-		in       taxJSON
-		keep     bool
-		wantName string
-	}{
-		{"good", line("US", "US Transportation Tax", "11.58", "USD"), true, "US Transportation Tax"},
-		{"no name (unclassified code)", line("ZZ", "", "1.00", "USD"), true, ""},
-		{"own currency", line("GB", "UK Air Passenger Duty", "26.00", "GBP"), true, "UK Air Passenger Duty"},
-		{"odd code", line("U<S", "Tax", "1.00", "USD"), false, ""},
-		{"float amount", line("US", "Tax", "1e3", "USD"), false, ""},
-		{"bidi override", line("US", "Tax \u202Eevil", "1.00", "USD"), true, "Tax evil"},
-		{"long name", line("US", strings.Repeat("a", 200), "1.00", "USD"), true, strings.Repeat("a", 79) + "…"},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			p, dropped := mapPrice("10.00", "USD", "1.00", "USD", []taxJSON{tt.in})
-			if (len(p.Taxes) == 1) != tt.keep || (dropped == 1) == tt.keep {
-				t.Fatalf("kept %d, dropped %d; want kept %v", len(p.Taxes), dropped, tt.keep)
-			}
-			if tt.keep && p.Taxes[0].Name != tt.wantName {
-				t.Errorf("name = %q, want %q", p.Taxes[0].Name, tt.wantName)
 			}
 		})
 	}

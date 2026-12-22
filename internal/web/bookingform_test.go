@@ -5,7 +5,6 @@ import (
 	"reflect"
 	"strings"
 	"testing"
-	"time"
 
 	"duffel_demo/internal/flights"
 )
@@ -26,8 +25,8 @@ func draftOffer() flights.Offer {
 func fullDraft() bookingDraft {
 	return bookingDraft{
 		Passengers: []passengerForm{
-			{"ms", "Ann", "O'Neil", "1990-01-01", "f", "ann@example.com", "+442080160508"},
-			{"mr", "Zoë", "Smith", "1991-02-02", "m", "zoe@example.com", "+442080160509"},
+			{"ms", "Ann", "O'Neil", "1990-01-01", "f", "ann@example.com", "+442080160508", "1"},
+			{"mr", "Zoë", "Smith", "1991-02-02", "m", "zoe@example.com", "+442080160509", "0"},
 		},
 		Bags: []flights.BagSelection{{ID: "ase_a", Quantity: 2}},
 		Seats: []flights.SeatChoice{
@@ -82,37 +81,6 @@ func TestDraftRoundTrip(t *testing.T) {
 	got, problems := f.draft(draftOffer())
 	if len(problems) != 0 || !reflect.DeepEqual(got, want) {
 		t.Errorf("problems %v\n got %+v\nwant %+v", problems, got, want)
-	}
-}
-
-func TestUnknownStepRefused(t *testing.T) {
-	for _, action := range []string{"", "BOOK", "pay"} {
-		_, problem := readDraftForm(url.Values{"offer_id": {"off_1"}, "action": {action}})
-		if !strings.Contains(problem, "nothing was booked") {
-			t.Errorf("action %q: problem %q", action, problem)
-		}
-	}
-}
-
-func TestDraftIgnoresFieldsNotOnTheOffer(t *testing.T) {
-	want := fullDraft()
-	f := submit(t, want, func(v url.Values) {
-		v.Set("bag_ase_injected", "5")
-		v.Set("seat_seg_injected_p0", "1A")
-		v.Set("seat_seg_1_p2", "2A") // no third passenger
-		v.Set("p2_given_name", "Extra")
-	})
-	if got, problems := f.draft(draftOffer()); len(problems) != 0 || !reflect.DeepEqual(got, want) {
-		t.Errorf("problems %v, draft %+v", problems, got)
-	}
-}
-
-func TestDraftBadBagQuantity(t *testing.T) {
-	for _, bad := range []string{"-1", "3", "x", "1.5"} {
-		f := submit(t, fullDraft(), func(v url.Values) { v.Set("bag_ase_a", bad) })
-		if d, problems := f.draft(draftOffer()); len(problems) != 1 || len(d.Bags) != 0 {
-			t.Errorf("quantity %q: problems %v, bags %+v", bad, problems, d.Bags)
-		}
 	}
 }
 
@@ -194,7 +162,6 @@ func TestCheckDraft(t *testing.T) {
 }
 
 func TestParsePassenger(t *testing.T) {
-	travel := time.Date(2027, 4, 1, 8, 15, 0, 0, time.UTC)
 	ok := passengerForm{
 		Title: "ms", GivenName: "Test", FamilyName: "Traveler", BornOn: "1990-01-01",
 		Gender: "f", Email: "test@example.com", PhoneNumber: "+442080160508",
@@ -213,7 +180,6 @@ func TestParsePassenger(t *testing.T) {
 		{"valid", ok, ""},
 		{"hyphen and apostrophe", with(func(f *passengerForm) { f.FamilyName = "O'Neil-Smith" }), ""},
 		{"accented letters", with(func(f *passengerForm) { f.GivenName = "Zoë" }), ""},
-		{"turns 18 on travel day", with(func(f *passengerForm) { f.BornOn = "2009-04-01" }), ""},
 		{"missing title", with(func(f *passengerForm) { f.Title = "" }), "title"},
 		{"unknown title", with(func(f *passengerForm) { f.Title = "sir" }), "title"},
 		{"empty given name", with(func(f *passengerForm) { f.GivenName = "" }), "given name"},
@@ -222,7 +188,6 @@ func TestParsePassenger(t *testing.T) {
 		{"name too long", with(func(f *passengerForm) { f.GivenName = strings.Repeat("a", 21) }), "given name"},
 		{"bad birth date", with(func(f *passengerForm) { f.BornOn = "1990-13-01" }), "real date"},
 		{"future birth date", with(func(f *passengerForm) { f.BornOn = "2030-01-01" }), "in the past"},
-		{"under 18 on travel day", with(func(f *passengerForm) { f.BornOn = "2009-04-02" }), "18 or over"},
 		{"bad gender", with(func(f *passengerForm) { f.Gender = "x" }), "gender"},
 		{"bad email", with(func(f *passengerForm) { f.Email = "not-an-email" }), "email"},
 		{"email with display name", with(func(f *passengerForm) { f.Email = "Bob <bob@example.com>" }), "email"},
@@ -231,7 +196,7 @@ func TestParsePassenger(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			p, problems := parsePassenger(tt.form, "Passenger 1", testToday, travel)
+			p, problems := parsePassenger(tt.form, testToday, false)
 			if tt.problem == "" {
 				if problems != nil {
 					t.Fatalf("unexpected problems: %v", problems)

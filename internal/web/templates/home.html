@@ -17,12 +17,20 @@
       {{range .Times}}<option value="{{.Value}}"{{if eq .Value $.Form.ReturnTime}} selected{{end}}>{{.Label}}</option>{{end}}
     </select>
   </label>
-  <label>Adults <input type="number" name="adults" value="{{.Form.Adults}}" min="1" max="9" required></label>
+  <label>Adults (18 or over) <input type="number" name="adults" value="{{.Form.Adults}}" min="1" max="9" required></label>
+  {{range $i, $a := .Ages}}
+  <label>Child or infant {{add $i 1}}: age
+    <select name="{{$a.Name}}">
+      {{range $a.Options}}<option value="{{.Value}}"{{if eq .Value $a.Selected}} selected{{end}}>{{.Label}}</option>{{end}}
+    </select>
+  </label>
+  {{end}}
   <label>Cabin
     <select name="cabin">
       {{range .Cabins}}<option value="{{.Value}}"{{if eq .Value $.Form.Cabin}} selected{{end}}>{{.Label}}</option>{{end}}
     </select>
   </label>
+  <p class="small">Ages on the day of the first flight. Children under 2 travel on an adult's lap.</p>
   <button type="submit">Search</button>
 </form>
 {{end}}

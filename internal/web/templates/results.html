@@ -1,8 +1,9 @@
 {{define "title"}}{{.Origin}} to {{.Destination}}{{end}}
 {{define "content"}}
 <h1>{{.Origin}} to {{.Destination}}</h1>
-<p class="summary">{{.Departure}}{{if .Return}} – return {{.Return}}{{end}} · {{.Adults}} {{plural .Adults "adult" "adults"}} · {{.Cabin}}{{if .Times}} · {{.Times}}{{end}} · <a href="/">New search</a></p>
+<p class="summary">{{.Departure}}{{if .Return}} – return {{.Return}}{{end}} · {{.Travellers}} · {{.Cabin}}{{if .Times}} · {{.Times}}{{end}} · <a href="/">New search</a></p>
 {{if .Filtered}}<p class="small">{{.Filtered}} {{plural .Filtered "flight" "flights"}} leaving outside your chosen times {{plural .Filtered "was" "were"}} hidden.</p>{{end}}
+{{if .SeatedInfants}}<p class="small">{{.SeatedInfants}} {{plural .SeatedInfants "flight" "flights"}} that would give a baby their own seat {{plural .SeatedInfants "was" "were"}} hidden. This demo only books babies on a lap.</p>{{end}}
 {{if .Offers}}
 <table class="offers">
   <thead><tr><th>Airline</th><th>Times</th><th>Duration</th><th>Stops</th><th>Price</th><th></th></tr></thead>
@@ -21,6 +22,7 @@
   </tbody>
 </table>
 {{else}}
-<p>No flights found for this search. Try other dates or airports{{if .Times}}, or set the times to Any time{{end}}.</p>
+{{if .SeatedInfants}}<p>The airlines on this route would give the baby their own seat, which this demo doesn't support. Try other dates or airports.</p>{{else}}
+<p>No flights found for this search. Try other dates or airports{{if .Times}}, or set the times to Any time{{end}}.</p>{{end}}
 {{end}}
 {{end}}

@@ -102,6 +102,9 @@ func (f draftForm) draft(offer flights.Offer) (d bookingDraft, problems []string
 	for _, sl := range offer.Slices {
 		for _, seg := range sl.Segments {
 			for i, p := range offer.Passengers {
+				if !p.TakesSeat() {
+					continue // on a lap
+				}
 				if v := get(seatField(seg.ID, i)); v != "" {
 					d.Seats = append(d.Seats, flights.SeatChoice{PassengerID: p.ID, SegmentID: seg.ID, Designator: v})
 				}
@@ -111,19 +114,80 @@ func (f draftForm) draft(offer flights.Offer) (d bookingDraft, problems []string
 	return d, problems
 }
 
-// checkPassengers validates every passenger. Their IDs come from the offer,
-// never from the form.
-func (d bookingDraft) checkPassengers(offer flights.Offer, today time.Time) ([]flights.PassengerDetails, []string) {
-	travelDate := offer.Slices[0].DepartingAt()
-	var out []flights.PassengerDetails
-	var problems []string
-	for i, f := range d.Passengers {
-		p, errs := parsePassenger(f, fmt.Sprintf("Passenger %d", i+1), today, travelDate)
-		problems = append(problems, errs...)
-		p.ID = offer.Passengers[i].ID
-		out = append(out, p)
+// newDraft is an empty draft for an offer. Each infant starts on the lap of
+// the adult with the same position among the adults: the first infant with
+// the first adult, and so on.
+func newDraft(offer flights.Offer) bookingDraft {
+	d := bookingDraft{Passengers: make([]passengerForm, len(offer.Passengers))}
+	var adults []int
+	for i, p := range offer.Passengers {
+		if p.Searched() == flights.PassengerAdult {
+			adults = append(adults, i)
+		}
 	}
-	return out, problems
+	infant := 0
+	for i, p := range offer.Passengers {
+		if p.Searched() == flights.PassengerInfant {
+			if infant < len(adults) {
+				d.Passengers[i].Lap = strconv.Itoa(adults[infant])
+			}
+			infant++
+		}
+	}
+	return d
+}
+
+// checkPassengers validates every passenger: first what was typed, then the
+// rules in flights.CheckPassengers. Passenger IDs come from the offer, never
+// from the form.
+func (d bookingDraft) checkPassengers(offer flights.Offer, today time.Time) ([]flights.PassengerDetails, []string) {
+	var out []flights.PassengerDetails
+	problems := make([][]string, len(d.Passengers)) // by passenger
+	for i, f := range d.Passengers {
+		op := offer.Passengers[i]
+		p, errs := parsePassenger(f, today, op.Searched() != flights.PassengerAdult)
+		p.ID = op.ID
+		if op.Searched() == flights.PassengerInfant {
+			if adult, err := strconv.Atoi(f.Lap); err == nil && adult >= 0 && adult < len(offer.Passengers) {
+				p.LapOf = offer.Passengers[adult].ID
+			}
+		}
+		out = append(out, p)
+		problems[i] = errs
+	}
+	for _, p := range flights.CheckPassengers(offer, out) {
+		if msg := passengerProblem(p, offer); msg != "" {
+			problems[p.Passenger] = append(problems[p.Passenger], msg)
+		}
+	}
+
+	var all []string
+	for i, msgs := range problems {
+		for _, msg := range msgs {
+			all = append(all, fmt.Sprintf("Passenger %d: %s", i+1, msg))
+		}
+	}
+	return out, all
+}
+
+// passengerProblem says what's wrong, or "" if parsePassenger has already
+// said it: it reports a missing date of birth or contact itself.
+func passengerProblem(p flights.PassengerProblem, offer flights.Offer) string {
+	switch p.Reason {
+	case flights.ErrNoBirthDate, flights.ErrNoContact:
+		return ""
+	case flights.ErrNotAdult:
+		return "must be 18 or over on the day of the first flight."
+	case flights.ErrWrongAge:
+		return fmt.Sprintf("this date of birth makes them %d on the day of the first flight, but you searched for a %d-year-old. Search again with the right age.", p.Age, *offer.Passengers[p.Passenger].Age)
+	case flights.ErrNotInfant:
+		return "this date of birth makes them 2 or over by the last flight, so they'd need their own seat, which this demo doesn't support. Search again with their age."
+	case flights.ErrNoLap:
+		return "choose whose lap they'll travel on."
+	case flights.ErrLapTaken:
+		return fmt.Sprintf("Passenger %d already has Passenger %d on their lap. Choose another adult.", p.Adult+1, p.Infant+1)
+	}
+	return "these details can't be booked."
 }
 
 var designatorPattern = regexp.MustCompile(`^[0-9]{1,3}[A-Z]{1,2}$`)
@@ -240,6 +304,7 @@ func passengerField(i int, name string) string { return fmt.Sprintf("p%d_%s", i,
 // passengerForm holds one passenger's raw inputs.
 type passengerForm struct {
 	Title, GivenName, FamilyName, BornOn, Gender, Email, PhoneNumber string
+	Lap                                                              string // an infant's only: the index of their adult
 }
 
 // passengerInputs lists every passenger input. To add one: add it here and
@@ -255,13 +320,54 @@ var passengerInputs = []struct {
 	{"gender", func(f *passengerForm) *string { return &f.Gender }},
 	{"email", func(f *passengerForm) *string { return &f.Email }},
 	{"phone_number", func(f *passengerForm) *string { return &f.PhoneNumber }},
+	{"lap", func(f *passengerForm) *string { return &f.Lap }},
 }
 
 // passengerFields is one passenger's part of the passenger page.
 type passengerFields struct {
 	Index  int
-	Number int // shown to the user: Passenger 1
+	Legend string // "Passenger 3 (child, 5)"
 	Form   passengerForm
+	// For a child or infant: email and phone may be left blank, to use
+	// ContactFrom's.
+	ContactOptional bool
+	ContactFrom     string   // "Passenger 1"
+	Laps            []option // an infant's only: the adults to choose from
+}
+
+// fields is the passenger page's part for each passenger.
+func (d bookingDraft) fields(offer flights.Offer) []passengerFields {
+	var adults []option
+	for i, p := range offer.Passengers {
+		if p.Searched() == flights.PassengerAdult {
+			adults = append(adults, option{strconv.Itoa(i), fmt.Sprintf("Passenger %d", i+1)})
+		}
+	}
+	var out []passengerFields
+	for i, f := range d.Passengers {
+		p := offer.Passengers[i]
+		pf := passengerFields{Index: i, Legend: fmt.Sprintf("Passenger %d (%s)", i+1, kindLabel(p)), Form: f}
+		if p.Searched() != flights.PassengerAdult {
+			pf.ContactOptional = true
+			pf.ContactFrom = fmt.Sprintf("Passenger %d", offer.FirstAdult()+1)
+		}
+		if p.Searched() == flights.PassengerInfant {
+			pf.Laps = adults
+		}
+		out = append(out, pf)
+	}
+	return out
+}
+
+// kindLabel is "adult", "child, 5" or "infant".
+func kindLabel(p flights.OfferPassenger) string {
+	switch p.Searched() {
+	case flights.PassengerChild:
+		return fmt.Sprintf("child, %d", *p.Age)
+	case flights.PassengerInfant:
+		return "infant"
+	}
+	return "adult"
 }
 
 // Field is the full name of one of passengerInputs. Any other name is an
@@ -275,12 +381,13 @@ func (p passengerFields) Field(name string) (string, error) {
 	return "", fmt.Errorf("no passenger input %q", name)
 }
 
-// parsePassenger validates one passenger. label names them in messages
-// ("Passenger 1"). travelDate is the first departure, used for the age check.
-func parsePassenger(f passengerForm, label string, today, travelDate time.Time) (flights.PassengerDetails, []string) {
+// parsePassenger checks what was typed for one passenger. Anything invalid is
+// left blank in the result and reported in problems. With contactOptional,
+// email and phone may be blank.
+func parsePassenger(f passengerForm, today time.Time, contactOptional bool) (flights.PassengerDetails, []string) {
 	var p flights.PassengerDetails
 	var problems []string
-	bad := func(msg string) { problems = append(problems, label+": "+msg) }
+	bad := func(msg string) { problems = append(problems, msg) }
 
 	if isOption(titleOptions(), f.Title) {
 		p.Title = f.Title
@@ -304,8 +411,6 @@ func parsePassenger(f passengerForm, label string, today, travelDate time.Time) 
 		bad("date of birth must be a real date.")
 	case !born.Before(today):
 		bad("date of birth must be in the past.")
-	case born.AddDate(18, 0, 0).After(travelDate):
-		bad("must be 18 or over on the day of travel.")
 	default:
 		p.BornOn = born
 	}
@@ -316,19 +421,20 @@ func parsePassenger(f passengerForm, label string, today, travelDate time.Time) 
 		bad("choose a gender.")
 	}
 
-	if validEmail(f.Email) {
+	switch {
+	case contactOptional && f.Email == "":
+	case validEmail(f.Email):
 		p.Email = f.Email
-	} else {
+	default:
 		bad("enter a valid email address.")
 	}
-	if phonePattern.MatchString(f.PhoneNumber) {
+	switch {
+	case contactOptional && f.PhoneNumber == "":
+	case phonePattern.MatchString(f.PhoneNumber):
 		p.PhoneNumber = f.PhoneNumber
-	} else {
+	default:
 		bad("phone number must be in international format, such as +442080160508.")
 	}
 
-	if len(problems) > 0 {
-		return flights.PassengerDetails{}, problems
-	}
-	return p, nil
+	return p, problems
 }

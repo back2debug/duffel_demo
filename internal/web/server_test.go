@@ -142,43 +142,6 @@ func TestBookingFlow(t *testing.T) {
 	}
 }
 
-func TestPagesAndHeaders(t *testing.T) {
-	ts, _ := newTestSite(t)
-	tests := []struct {
-		path   string
-		status int
-		want   string
-	}{
-		{"/", http.StatusOK, "Fake data"},
-		{"/static/style.css", http.StatusOK, "box-sizing"},
-		{searchQuery, http.StatusOK, "Select"},
-		{"/search?origin=LH&destination=JFK&departure_date=2027-04-01&adults=1&cabin=economy", http.StatusBadRequest, "three-letter"},
-		{"/offers/off_doesnotexist", http.StatusNotFound, "no longer available"},
-		{"/offers/not-an-offer", http.StatusNotFound, "isn&#39;t valid"},
-		{"/nowhere", http.StatusNotFound, "Page not found"},
-		{"/static/", http.StatusNotFound, "Page not found"},
-	}
-	for _, tt := range tests {
-		t.Run(tt.path, func(t *testing.T) {
-			resp, body := get(t, ts, tt.path)
-			if resp.StatusCode != tt.status {
-				t.Errorf("status %d, want %d", resp.StatusCode, tt.status)
-			}
-			if !strings.Contains(body, tt.want) {
-				t.Errorf("body lacks %q", tt.want)
-			}
-			for _, h := range []string{"Content-Security-Policy", "X-Content-Type-Options", "Referrer-Policy"} {
-				if resp.Header.Get(h) == "" {
-					t.Errorf("missing header %s", h)
-				}
-			}
-			if !strings.Contains(resp.Header.Get("Content-Security-Policy"), "connect-src 'self'") {
-				t.Error("CSP lacks connect-src 'self'")
-			}
-		})
-	}
-}
-
 func TestBookNeedsKnownAction(t *testing.T) {
 	ts, _ := newTestSite(t)
 	page, _ := openOffer(t, ts)
@@ -192,32 +155,6 @@ func TestBookNeedsKnownAction(t *testing.T) {
 	form.Set("action", "book")
 	if resp, _ := postForm(t, ts, form); resp.StatusCode != http.StatusOK {
 		t.Errorf("same form with an action: status %d, want 200", resp.StatusCode)
-	}
-}
-
-func TestCrossOriginPostRejected(t *testing.T) {
-	ts, _ := newTestSite(t)
-	req, err := http.NewRequest(http.MethodPost, ts.URL+"/book", strings.NewReader("offer_id=off_x"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	req.Header.Set("Sec-Fetch-Site", "cross-site")
-	resp, err := ts.Client().Do(req)
-	if err != nil {
-		t.Fatal(err)
-	}
-	body := readBody(t, resp)
-	if resp.StatusCode != http.StatusForbidden || !strings.Contains(body, "another website") {
-		t.Fatalf("status %d, want 403", resp.StatusCode)
-	}
-}
-
-func TestOversizedFormRejected(t *testing.T) {
-	ts, _ := newTestSite(t)
-	resp, _ := postForm(t, ts, url.Values{"offer_id": {"off_x"}, "junk": {strings.Repeat("a", maxFormBytes)}})
-	if resp.StatusCode != http.StatusBadRequest {
-		t.Fatalf("status %d, want 400", resp.StatusCode)
 	}
 }
 

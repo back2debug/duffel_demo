@@ -1,6 +1,7 @@
 package web
 
 import (
+	"fmt"
 	"net/mail"
 	"net/url"
 	"regexp"
@@ -48,8 +49,15 @@ func isOption(opts []option, v string) bool {
 // with what the user typed.
 type searchForm struct {
 	Origin, Destination, DepartureDate, ReturnDate, Adults, Cabin string
-	DepartureTime, ReturnTime                                     string // a TimeWindow name, or "" for any time
+	DepartureTime, ReturnTime                                     string              // a TimeWindow name, or "" for any time
+	Ages                                                          [maxChildren]string // "" for none, else 0 to 17
 }
+
+// maxChildren is how many children and infants one search can have: the
+// search form has one age list for each.
+const maxChildren = 4
+
+func ageField(i int) string { return fmt.Sprintf("child_age_%d", i+1) }
 
 func searchFormFrom(q url.Values) searchForm {
 	return searchForm{
@@ -61,7 +69,15 @@ func searchFormFrom(q url.Values) searchForm {
 		Cabin:         strings.TrimSpace(q.Get("cabin")),
 		DepartureTime: strings.TrimSpace(q.Get("departure_time")),
 		ReturnTime:    strings.TrimSpace(q.Get("return_time")),
+		Ages:          ages(q),
 	}
+}
+
+func ages(q url.Values) (out [maxChildren]string) {
+	for i := range out {
+		out[i] = strings.TrimSpace(q.Get(ageField(i)))
+	}
+	return out
 }
 
 // parseSearch validates the form. today is the current date at midnight UTC.
@@ -113,6 +129,24 @@ func parseSearch(f searchForm, today time.Time) (flights.SearchRequest, []string
 		problems = append(problems, "Adults must be a number from 1 to 9.")
 	} else {
 		req.Adults = adults
+	}
+
+	for _, raw := range f.Ages {
+		if raw == "" {
+			continue
+		}
+		age, err := strconv.Atoi(raw)
+		if err != nil || age < 0 || age > 17 {
+			problems = append(problems, "Choose each child's age from the list.")
+			break
+		}
+		req.Ages = append(req.Ages, age)
+	}
+	if adults, _, infants := req.Travellers(); req.Adults > 0 && infants > adults {
+		problems = append(problems, "Each infant travels on an adult's lap, so there can't be more infants than adults.")
+	}
+	if req.Adults > 0 && req.Adults+len(req.Ages) > 9 {
+		problems = append(problems, "At most 9 people can travel on one booking.")
 	}
 
 	cabinOK := false

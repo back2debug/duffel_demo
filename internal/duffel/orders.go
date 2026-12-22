@@ -41,6 +41,9 @@ type orderPassenger struct {
 	Gender      string `json:"gender"`
 	Email       string `json:"email"`
 	PhoneNumber string `json:"phone_number"`
+	// An adult's only: the infant on their lap. Every infant needs one, and
+	// no adult can have two.
+	InfantPassengerID string `json:"infant_passenger_id,omitempty"`
 }
 
 // Response "data" for POST /air/orders.
@@ -141,6 +144,13 @@ func (c *Client) PlaceOrder(ctx context.Context, req flights.OrderRequest) (flig
 	for _, s := range req.Seats {
 		body.Services = append(body.Services, orderService{ID: s.Service.ID, Quantity: 1}) // a seat is always 1
 	}
+	// Duffel wants the lap the other way round: on the adult.
+	infantOf := map[string]string{} // adult ID → infant ID
+	for _, p := range req.Passengers {
+		if p.LapOf != "" {
+			infantOf[p.LapOf] = p.ID
+		}
+	}
 	for _, p := range req.Passengers {
 		body.Passengers = append(body.Passengers, orderPassenger{
 			ID:          p.ID,
@@ -151,6 +161,8 @@ func (c *Client) PlaceOrder(ctx context.Context, req flights.OrderRequest) (flig
 			Gender:      p.Gender,
 			Email:       p.Email,
 			PhoneNumber: p.PhoneNumber,
+
+			InfantPassengerID: infantOf[p.ID],
 		})
 	}
 

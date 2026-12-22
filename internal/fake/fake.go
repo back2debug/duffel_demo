@@ -76,18 +76,14 @@ func (p *Provider) Search(ctx context.Context, req flights.SearchRequest) ([]fli
 			slices = append(slices, buildSlice(back, req.Destination, req.Origin, req.ReturnDate))
 		}
 
-		passengers := make([]flights.OfferPassenger, req.Adults)
-		for j := range passengers {
-			passengers[j] = flights.OfferPassenger{ID: newID("pas_fake")}
-		}
+		passengers := fakePassengers(req)
 		addIncludedBags(slices, passengers, req.Cabin)
 
-		perAdult := fareMinorUnits(req.Origin, req.Destination, req.Cabin, len(slices), i)
-		total := perAdult * int64(req.Adults)
+		total, taxed := fareFor(passengers, fareMinorUnits(req.Origin, req.Destination, req.Cabin, len(slices), i))
 		offers = append(offers, flights.Offer{
 			ID:            newID("off_fake"),
 			Airline:       plan.airline.name,
-			Price:         fakePrice(total, req.Adults, slices),
+			Price:         fakePrice(total, taxed, slices),
 			TotalAmount:   formatMinorUnits(total),
 			TotalCurrency: "USD",
 			Cabin:         req.Cabin,
@@ -187,6 +183,42 @@ func (p *Provider) PlaceOrder(ctx context.Context, req flights.OrderRequest) (fl
 	}, nil
 }
 
+// fakePassengers lists the adults, then each child and infant in the
+// order searched for.
+func fakePassengers(req flights.SearchRequest) []flights.OfferPassenger {
+	var out []flights.OfferPassenger
+	for range req.Adults {
+		out = append(out, flights.OfferPassenger{ID: newID("pas_fake"), Type: flights.PassengerAdult})
+	}
+	for _, age := range req.Ages {
+		p := flights.OfferPassenger{ID: newID("pas_fake"), Type: flights.PassengerChild, Age: &age}
+		if age < 2 {
+			p.Type = flights.PassengerInfant
+		}
+		out = append(out, p)
+	}
+	return out
+}
+
+// fareFor adds up the fares: a child pays 75% of an adult's fare and an
+// infant 10%, each rounded down to a cent. taxed counts the passengers who
+// pay taxes: everyone but infants.
+func fareFor(passengers []flights.OfferPassenger, perAdult int64) (total int64, taxed int) {
+	for _, p := range passengers {
+		switch p.Type {
+		case flights.PassengerChild:
+			total += perAdult * 3 / 4
+			taxed++
+		case flights.PassengerInfant:
+			total += perAdult / 10
+		default:
+			total += perAdult
+			taxed++
+		}
+	}
+	return total, taxed
+}
+
 // seatMapsFor builds the fake seat maps for the option-th offer of a search.
 func seatMapsFor(o flights.Offer, option int) []flights.SeatMap {
 	var maps []flights.SeatMap
@@ -253,6 +285,9 @@ func fakeSeat(segmentID, designator string, exitRow bool, passengers []flights.O
 		seat.Disclosures = []string{"Must be willing and able to help in an emergency"}
 	}
 	for _, p := range passengers {
+		if p.Type == flights.PassengerInfant {
+			continue // on a lap: no seat
+		}
 		seat.Services = append(seat.Services, flights.SeatService{ID: newID("ase_fake"), PassengerID: p.ID, Amount: price, Currency: "USD"})
 	}
 	return seat
@@ -366,16 +401,17 @@ func fareMinorUnits(origin, destination string, cabin flights.Cabin, slices, opt
 }
 
 // fakePrice splits a fake total into fare and taxes. The names are generic
-// because the fake doesn't know which country an airport is in. Per
+// because the fake doesn't know which country an airport is in. Per taxed
 // passenger, per flight: a security fee, an airport charge and a fuel
 // surcharge; then a government tax of 10% of the fare. Fare plus taxes is
-// exactly the total, and so are the lines.
-func fakePrice(total int64, adults int, slices []flights.Slice) flights.PriceBreakdown {
+// exactly the total, and so are the lines. If the fees would come to more
+// than the total, it gives no breakdown.
+func fakePrice(total int64, taxed int, slices []flights.Slice) flights.PriceBreakdown {
 	flightsFlown := 0
 	for _, sl := range slices {
 		flightsFlown += len(sl.Segments)
 	}
-	per := int64(adults * flightsFlown)
+	per := int64(taxed * flightsFlown)
 	security, airport, fuel := 560*per, 450*per, 1200*per
 	rest := total - security - airport - fuel
 	if rest <= 0 {

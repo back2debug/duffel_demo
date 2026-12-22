@@ -44,8 +44,11 @@ func newTimeRange(w flights.TimeWindow) *timeRange {
 	return &timeRange{From: w.From, To: w.To}
 }
 
+// passengerRequest is an adult by type, or a child or infant by age. Duffel
+// takes one or the other, never both.
 type passengerRequest struct {
-	Type string `json:"type"`
+	Type string `json:"type,omitempty"`
+	Age  *int   `json:"age,omitempty"` // a pointer, so that 0 is sent
 }
 
 // Response "data" for POST /air/offer_requests. Only the fields the app
@@ -72,7 +75,8 @@ type offerJSON struct {
 	} `json:"owner"`
 	Passengers []struct {
 		ID   string `json:"id"`
-		Type string `json:"type"`
+		Type string `json:"type"` // adult, child or infant_without_seat
+		Age  *int   `json:"age"`  // as searched for; null for an adult
 	} `json:"passengers"`
 	Slices []sliceJSON `json:"slices"`
 
@@ -158,8 +162,12 @@ func (c *Client) Search(ctx context.Context, req flights.SearchRequest) ([]fligh
 			DepartureTime: newTimeRange(req.ReturnTime),
 		})
 	}
+	// Adults first, so the offer's passengers start with them.
 	for range req.Adults {
 		body.Passengers = append(body.Passengers, passengerRequest{Type: "adult"})
+	}
+	for _, age := range req.Ages {
+		body.Passengers = append(body.Passengers, passengerRequest{Age: &age})
 	}
 
 	query := url.Values{
@@ -193,6 +201,12 @@ var (
 	currencyPattern = regexp.MustCompile(`^[A-Z]{3}$`)
 )
 
+var passengerTypes = map[string]flights.PassengerType{
+	"adult":               flights.PassengerAdult,
+	"child":               flights.PassengerChild,
+	"infant_without_seat": flights.PassengerInfant,
+}
+
 // Duffel's segment times are local to each airport and carry no offset.
 const localTimeLayout = "2006-01-02T15:04:05"
 
@@ -218,7 +232,14 @@ func mapOffer(o offerJSON) (flights.Offer, error) {
 		if !idPattern.MatchString(p.ID) {
 			return flights.Offer{}, fmt.Errorf("bad passenger id %q", p.ID)
 		}
-		offer.Passengers = append(offer.Passengers, flights.OfferPassenger{ID: p.ID})
+		t, ok := passengerTypes[p.Type]
+		if !ok {
+			return flights.Offer{}, fmt.Errorf("passenger %s has unknown type %q", p.ID, p.Type)
+		}
+		if p.Age != nil && (*p.Age < 0 || *p.Age > 17) {
+			return flights.Offer{}, fmt.Errorf("passenger %s has age %d", p.ID, *p.Age)
+		}
+		offer.Passengers = append(offer.Passengers, flights.OfferPassenger{ID: p.ID, Type: t, Age: p.Age})
 	}
 	for i, s := range o.Slices {
 		slice, err := mapSlice(s)

@@ -8,7 +8,9 @@ import (
 
 // BookingRequest asks to book one offer for the given passengers.
 type BookingRequest struct {
-	OfferID    string
+	OfferID string
+	// One for each of the offer's passengers, in the same order. A child or
+	// infant with no email or phone is booked with the first adult's.
 	Passengers []PassengerDetails
 	Bags       []BagSelection // extra bags; quantities above zero only
 	Seats      []SeatChoice   // at most one per passenger per flight
@@ -50,7 +52,7 @@ func (e *PriceChangedError) Error() string {
 }
 
 // Book books an offer. It fetches the offer (and seat maps, if seats were
-// chosen) once more, checks the seats, the passengers and that the total is
+// chosen) once more, checks the seats, the passengers (see CheckPassengers) and that the total is
 // still the one the customer agreed to, then has p place the order.
 //
 // It places at most one order and never retries. After ErrOutcomeUnknown the
@@ -102,9 +104,17 @@ func prepareOrder(ctx context.Context, p Provider, req BookingRequest) (OrderReq
 			return OrderRequest{}, fmt.Errorf("passenger %d id doesn't match the offer", i)
 		}
 	}
+	for i, p := range offer.Passengers {
+		if (p.Searched() == PassengerInfant) != (p.Type == PassengerInfant) {
+			return OrderRequest{}, fmt.Errorf("passenger %d is priced as %q: only infants on a lap can be booked", i, p.Type)
+		}
+	}
+	if err := passengerError(CheckPassengers(offer, req.Passengers)); err != nil {
+		return OrderRequest{}, err
+	}
 
 	// Pay the provider's current prices, never the amount from the request.
-	return OrderRequest{Offer: offer, Passengers: req.Passengers, Bags: req.Bags, Seats: q.Seats, Amount: q.Total}, nil
+	return OrderRequest{Offer: offer, Passengers: withContacts(offer, req.Passengers), Bags: req.Bags, Seats: q.Seats, Amount: q.Total}, nil
 }
 
 // explainRefusal checks everything again after the provider refused an order

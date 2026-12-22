@@ -92,6 +92,10 @@ func NewQuote(offer Offer, maps []SeatMap, bags []BagSelection, seats []SeatChoi
 		q.Bags = append(q.Bags, QuotedBag{Option: opt, Quantity: sel.Quantity, Amount: line.String()})
 	}
 
+	noSeat := map[string]bool{} // passengers who travel on a lap
+	for _, p := range offer.Passengers {
+		noSeat[p.ID] = !p.TakesSeat()
+	}
 	type key struct{ segment, what string }
 	seatedIn := map[key]string{} // segment, designator → passenger
 	seated := map[key]bool{}     // segment, passenger
@@ -103,7 +107,7 @@ func NewQuote(offer Offer, maps []SeatMap, bags []BagSelection, seats []SeatChoi
 		}
 		var reason error
 		switch {
-		case !ok:
+		case !ok || noSeat[c.PassengerID]:
 			reason = ErrSeatUnavailable
 		case taken:
 			reason = ErrSeatConflict

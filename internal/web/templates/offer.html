@@ -4,7 +4,7 @@
 <section class="card">
   <p><strong>{{.Offer.Airline}}</strong> · {{.Offer.Cabin}}</p>
   {{range .Offer.Slices}}{{template "slice" .}}{{end}}
-  <p class="price">Flights {{.Offer.Price}} for {{.Offer.Adults}} {{plural .Offer.Adults "adult" "adults"}}</p>
+  <p class="price">Flights {{.Offer.Price}} for {{.Offer.Travellers}}</p>
 
   <h3>Included in the fare</h3>
   {{if .Included}}
@@ -24,7 +24,7 @@
   <h2>Passengers</h2>
   {{range .Passengers}}{{$p := .}}
   <fieldset>
-    <legend>Passenger {{.Number}} (adult)</legend>
+    <legend>{{.Legend}}</legend>
     <label>Title
       <select name="{{.Field "title"}}" required>
         <option value="">Choose…</option>
@@ -40,8 +40,21 @@
         {{range $.Genders}}<option value="{{.Value}}"{{if eq .Value $p.Form.Gender}} selected{{end}}>{{.Label}}</option>{{end}}
       </select>
     </label>
+    {{if .ContactOptional}}
+    <label>Email (optional) <input type="email" name="{{.Field "email"}}" value="{{.Form.Email}}" maxlength="254" placeholder="Same as {{.ContactFrom}}"></label>
+    <label>Phone (optional) <input type="tel" name="{{.Field "phone_number"}}" value="{{.Form.PhoneNumber}}" placeholder="Same as {{.ContactFrom}}"></label>
+    {{else}}
     <label>Email <input type="email" name="{{.Field "email"}}" value="{{.Form.Email}}" required maxlength="254" autocomplete="email"></label>
     <label>Phone <input type="tel" name="{{.Field "phone_number"}}" value="{{.Form.PhoneNumber}}" required placeholder="+12125550100" autocomplete="tel"></label>
+    {{end}}
+    {{if .Laps}}
+    <label>Travelling on the lap of
+      <select name="{{.Field "lap"}}" required>
+        <option value="">Choose…</option>
+        {{range .Laps}}<option value="{{.Value}}"{{if eq .Value $p.Form.Lap}} selected{{end}}>{{.Label}}</option>{{end}}
+      </select>
+    </label>
+    {{end}}
   </fieldset>
   {{end}}
 

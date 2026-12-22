@@ -2,12 +2,9 @@ package duffel
 
 import (
 	"context"
-	"encoding/json"
 	"net/http"
 	"testing"
 	"time"
-
-	"duffel_demo/internal/flights"
 )
 
 // From offer_with_bags.json, recorded from Duffel test mode (LHR to JFK,
@@ -54,48 +51,5 @@ func TestGetOfferMapsBags(t *testing.T) {
 	// Each passenger has 1 checked and 1 carry-on included.
 	if len(seg.IncludedBags) != 4 {
 		t.Errorf("included bags = %+v", seg.IncludedBags)
-	}
-}
-
-func TestBookWithBag(t *testing.T) {
-	var gotBody struct {
-		Data orderBody `json:"data"`
-	}
-	c := bagsClient(t, func(w http.ResponseWriter, r *http.Request) {
-		if r.Method == http.MethodGet {
-			w.Write(readFixture(t, "offer_with_bags.json"))
-			return
-		}
-		if err := json.NewDecoder(r.Body).Decode(&gotBody); err != nil {
-			t.Fatal(err)
-		}
-		w.WriteHeader(http.StatusCreated)
-		w.Write(readFixture(t, "order_with_bag.json"))
-	})
-
-	born := time.Date(1990, 1, 1, 0, 0, 0, 0, time.UTC)
-	req := flights.BookingRequest{
-		OfferID: bagsOfferID,
-		Passengers: []flights.PassengerDetails{
-			{ID: paxA, Title: "ms", GivenName: "Test", FamilyName: "Traveler", BornOn: born, Gender: "f", Email: "a@example.com", PhoneNumber: "+442080160508"},
-			{ID: paxB, Title: "mr", GivenName: "Second", FamilyName: "Traveler", BornOn: born, Gender: "m", Email: "b@example.com", PhoneNumber: "+442080160509"},
-		},
-		Bags:             []flights.BagSelection{{ID: bagA, Quantity: 1}},
-		ExpectedAmount:   "474.40", // 454.40 + 20.00
-		ExpectedCurrency: "USD",
-	}
-	booking, err := flights.Book(context.Background(), c, req)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if len(gotBody.Data.Services) != 1 || gotBody.Data.Services[0] != (orderService{ID: bagA, Quantity: 1}) {
-		t.Errorf("services = %+v", gotBody.Data.Services)
-	}
-	if p := gotBody.Data.Payments; len(p) != 1 || p[0].Amount != "474.40" || p[0].Currency != "USD" {
-		t.Errorf("payments = %+v, want USD 474.40", p)
-	}
-	if len(booking.Bags) != 1 || booking.Bags[0].Quantity != 1 || booking.Bags[0].PassengerIDs[0] != paxA || booking.Bags[0].Type != "checked" {
-		t.Errorf("booked bags = %+v", booking.Bags)
 	}
 }

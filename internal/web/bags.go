@@ -146,13 +146,8 @@ func countBags(n int, bagType string) string {
 // newSummary lists the flight price (split into fare and taxes when the
 // airline gives them), each bag and seat in the quote, and the total.
 func newSummary(o flights.Offer, q flights.Quote, l labels) []summaryLine {
-	n := len(o.Passengers)
-	adults := "adults"
-	if n == 1 {
-		adults = "adult"
-	}
 	lines := []summaryLine{{
-		Label: fmt.Sprintf("Flights for %d %s", n, adults),
+		Label: "Flights for " + offerTravellers(o),
 		Price: formatMoney(o.TotalAmount, o.TotalCurrency),
 	}}
 	lines = append(lines, fareLines(o.Price, o.TotalAmount, o.TotalCurrency)...)

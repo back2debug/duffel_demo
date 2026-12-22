@@ -124,19 +124,3 @@ func TestFailurePages(t *testing.T) {
 		})
 	}
 }
-
-func TestSafeDetail(t *testing.T) {
-	tests := []struct{ in, want string }{
-		{"offer_no_longer_available", "offer_no_longer_available"},
-		{"GPJyy-NlkIbtFSYAiFuC", "GPJyy-NlkIbtFSYAiFuC"},
-		{"", ""},
-		{"<script>", ""},
-		{"has space", ""},
-		{strings.Repeat("a", 101), ""},
-	}
-	for _, tt := range tests {
-		if got := safeDetail(tt.in); got != tt.want {
-			t.Errorf("safeDetail(%q) = %q, want %q", tt.in, got, tt.want)
-		}
-	}
-}

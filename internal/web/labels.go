@@ -15,21 +15,25 @@ type labels struct {
 	order      []string          // segment IDs in travel order
 }
 
-// offerLabels names the passengers "Passenger 1", "Passenger 2" and so on.
+// offerLabels names the passengers "Passenger 1", "Passenger 3 (child, 5)",
+// "Passenger 4 (infant)" and so on.
 func offerLabels(o flights.Offer) labels {
 	l := flightLabels(o.Slices)
 	for i, p := range o.Passengers {
 		l.passengers[p.ID] = fmt.Sprintf("Passenger %d", i+1)
+		if p.Searched() != flights.PassengerAdult {
+			l.passengers[p.ID] += " (" + kindLabel(p) + ")"
+		}
 	}
 	return l
 }
 
-// labels adds the names typed so far: "Passenger 1 (Ann Smith)".
+// labels uses the names typed so far: "Passenger 1 (Ann Smith)".
 func (d bookingDraft) labels(offer flights.Offer) labels {
 	l := offerLabels(offer)
 	for i, f := range d.Passengers {
 		if f.GivenName != "" || f.FamilyName != "" {
-			l.passengers[offer.Passengers[i].ID] += fmt.Sprintf(" (%s %s)", f.GivenName, f.FamilyName)
+			l.passengers[offer.Passengers[i].ID] = fmt.Sprintf("Passenger %d (%s %s)", i+1, f.GivenName, f.FamilyName)
 		}
 	}
 	return l

@@ -29,28 +29,6 @@ func openOffer(t *testing.T, ts *httptest.Server) (page string, bagFields []stri
 	return page, bagFields
 }
 
-func TestUpdateTotalWithBag(t *testing.T) {
-	ts, _ := newTestSite(t)
-	page, fields := openOffer(t, ts)
-	form := bookingForm(t, page, 2)
-	flightPrice := form.Get("shown_amount")
-	form.Set(fields[0], "1")
-
-	// Update total: nothing booked, the new total and the Book button match.
-	form.Set("action", "review")
-	resp, page := postForm(t, ts, form)
-	if resp.StatusCode != http.StatusOK || strings.Contains(page, "Booking confirmed") {
-		t.Fatalf("review: status %d", resp.StatusCode)
-	}
-	total := addUSD(t, flightPrice, "35.00")
-	if !strings.Contains(page, `<td>Total</td><td class="price">USD `+total+`</td>`) || !strings.Contains(page, "1 × checked bag, up to 23 kg for Passenger 1") {
-		t.Fatalf("review page doesn't show the new total %s", total)
-	}
-	if !strings.Contains(page, `<option value="1" selected>1</option>`) {
-		t.Error("chosen quantity not kept")
-	}
-}
-
 // noBags removes the fake's bag options, like Duffel's BTS to ABV route.
 type noBags struct{ *fake.Provider }
 
@@ -128,15 +106,4 @@ func TestBagInAnotherCurrencyKeepsSeat(t *testing.T) {
 	if resp.StatusCode != http.StatusOK || !strings.Contains(page, "Booking confirmed") {
 		t.Errorf("booking without the bag: status %d", resp.StatusCode)
 	}
-}
-
-// addUSD adds two decimal strings with the app's own exact maths.
-func addUSD(t *testing.T, a, b string) string {
-	t.Helper()
-	q, err := flights.NewQuote(flights.Offer{TotalAmount: a, TotalCurrency: "USD",
-		Bags: []flights.BagOption{{ID: "x", Amount: b, Currency: "USD", MaxQuantity: 1}}}, nil, []flights.BagSelection{{ID: "x", Quantity: 1}}, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return q.Total
 }

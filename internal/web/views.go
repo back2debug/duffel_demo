@@ -3,6 +3,7 @@ package web
 import (
 	"fmt"
 	"html/template"
+	"strings"
 	"time"
 
 	"duffel_demo/internal/flights"
@@ -17,27 +18,36 @@ type homePage struct {
 	Cabins   []option
 	Times    []option // departure time windows, "Any time" first
 	Today    string
+	Ages     []ageChoice // one list per child or infant
+}
+
+// ageChoice is one of the search form's age lists.
+type ageChoice struct {
+	Name     string
+	Selected string
+	Options  []option
 }
 
 type resultsPage struct {
 	Origin, Destination string
 	Departure, Return   string
-	Adults              int
+	Travellers          string // "2 adults, 1 child"
 	Cabin               string
 	Times               string // e.g. "out AM (00:00–11:59)"; "" for any time
 	Filtered            int    // offers dropped for leaving outside the chosen times
+	SeatedInfants       int    // offers dropped for giving an infant their own seat
 	Offers              []offerView
 }
 
 type offerView struct {
-	ID       string
-	Airline  string
-	Cabin    string
-	Price    string // for display: "USD 524.10"
-	Amount   string // raw, for the shown_amount field
-	Currency string
-	Adults   int
-	Slices   []sliceView
+	ID         string
+	Airline    string
+	Cabin      string
+	Price      string // for display: "USD 524.10"
+	Amount     string // raw, for the shown_amount field
+	Currency   string
+	Travellers string // "2 adults, 1 child"
+	Slices     []sliceView
 }
 
 type sliceView struct {
@@ -104,7 +114,15 @@ func (s *Server) homePage(f searchForm, problems []string) homePage {
 	for _, w := range flights.TimeWindows() {
 		times = append(times, option{Value: w.Name, Label: w.Label})
 	}
-	return homePage{Form: f, Problems: problems, Cabins: cabins, Times: times, Today: s.today().Format(dateLayout)}
+	ageOptions := []option{{"", "None"}, {"0", "Under 1"}}
+	for age := 1; age <= 17; age++ {
+		ageOptions = append(ageOptions, option{fmt.Sprint(age), fmt.Sprint(age)})
+	}
+	var ages []ageChoice
+	for i, v := range f.Ages {
+		ages = append(ages, ageChoice{Name: ageField(i), Selected: v, Options: ageOptions})
+	}
+	return homePage{Form: f, Problems: problems, Cabins: cabins, Times: times, Ages: ages, Today: s.today().Format(dateLayout)}
 }
 
 // newOfferPage builds the passenger page. Its price covers flights and bags;
@@ -131,21 +149,19 @@ func newOfferPage(o flights.Offer, st draftState) (offerPage, error) {
 		Summary:   newSummary(o, c.Quote, offerLabels(o)),
 		Hidden:    d.passengerPageFields(o, st.Token, c.Quote.Total),
 	}
-	for i, f := range d.Passengers {
-		page.Passengers = append(page.Passengers, passengerFields{Index: i, Number: i + 1, Form: f})
-	}
+	page.Passengers = d.fields(o)
 	return page, nil
 }
 
 func newOfferView(o flights.Offer) offerView {
 	v := offerView{
-		ID:       o.ID,
-		Airline:  o.Airline,
-		Cabin:    o.Cabin.Label(),
-		Price:    formatMoney(o.TotalAmount, o.TotalCurrency),
-		Amount:   o.TotalAmount,
-		Currency: o.TotalCurrency,
-		Adults:   len(o.Passengers),
+		ID:         o.ID,
+		Airline:    o.Airline,
+		Cabin:      o.Cabin.Label(),
+		Price:      formatMoney(o.TotalAmount, o.TotalCurrency),
+		Amount:     o.TotalAmount,
+		Currency:   o.TotalCurrency,
+		Travellers: offerTravellers(o),
 	}
 	for _, sl := range o.Slices {
 		v.Slices = append(v.Slices, newSliceView(sl))
@@ -180,9 +196,44 @@ func newSliceView(sl flights.Slice) sliceView {
 	return v
 }
 
+// travellers describes a group, such as "2 adults, 1 child, 1 infant".
+func travellers(adults, children, infants int) string {
+	parts := []string{plural(adults, "adult", "adults")}
+	if children > 0 {
+		parts = append(parts, plural(children, "child", "children"))
+	}
+	if infants > 0 {
+		parts = append(parts, plural(infants, "infant", "infants"))
+	}
+	return strings.Join(parts, ", ")
+}
+
+func offerTravellers(o flights.Offer) string {
+	var n [3]int
+	for _, p := range o.Passengers {
+		switch p.Searched() {
+		case flights.PassengerAdult:
+			n[0]++
+		case flights.PassengerChild:
+			n[1]++
+		default:
+			n[2]++
+		}
+	}
+	return travellers(n[0], n[1], n[2])
+}
+
+func plural(n int, one, many string) string {
+	if n == 1 {
+		return "1 " + one
+	}
+	return fmt.Sprintf("%d %s", n, many)
+}
+
 func templateFuncs(fakeData bool) template.FuncMap {
 	return template.FuncMap{
 		"fakeData": func() bool { return fakeData },
+		"add":      func(a, b int) int { return a + b },
 		"plural": func(n int, one, many string) string {
 			if n == 1 {
 				return one

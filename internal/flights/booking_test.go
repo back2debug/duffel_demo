@@ -47,10 +47,14 @@ func (p *memProvider) PlaceOrder(_ context.Context, req OrderRequest) (Booking, 
 func newBooking() (*memProvider, BookingRequest) {
 	offer := bagOffer()
 	offer.ID = "off_1"
-	offer.Passengers = []OfferPassenger{{ID: "pas_a"}, {ID: "pas_b"}}
+	offer.Passengers = []OfferPassenger{{ID: "pas_a", Type: PassengerAdult}, {ID: "pas_b", Type: PassengerAdult}}
+	offer.Slices = []Slice{{Segments: []Segment{{ID: "seg_1", DepartingAt: day(2027, 4, 1)}}}}
+	adult := func(id string) PassengerDetails {
+		return PassengerDetails{ID: id, BornOn: day(1990, 1, 1), Email: "test@example.com", PhoneNumber: "+442080160508"}
+	}
 	return &memProvider{offer: offer, maps: []SeatMap{testSeatMap()}}, BookingRequest{
 		OfferID:          "off_1",
-		Passengers:       []PassengerDetails{{ID: "pas_a"}, {ID: "pas_b"}},
+		Passengers:       []PassengerDetails{adult("pas_a"), adult("pas_b")},
 		Bags:             []BagSelection{{"ase_a", 1}},
 		Seats:            []SeatChoice{{"pas_a", "seg_1", "1A"}},
 		ExpectedAmount:   "494.4", // 454.40 + 20.00 bag + 20.00 seat
@@ -120,7 +124,7 @@ func TestBookRefusesBeforeOrdering(t *testing.T) {
 		{"bag in another currency", func(_ *memProvider, r *BookingRequest) { r.Bags = []BagSelection{{"ase_gbp", 1}} }, is(ErrCurrencyMismatch)},
 		{"too few passengers", func(_ *memProvider, r *BookingRequest) { r.Passengers = r.Passengers[:1] }, anyError},
 		{"passengers swapped", func(_ *memProvider, r *BookingRequest) {
-			r.Passengers = []PassengerDetails{{ID: "pas_b"}, {ID: "pas_a"}}
+			r.Passengers[0], r.Passengers[1] = r.Passengers[1], r.Passengers[0]
 		}, anyError},
 	}
 	for _, tt := range tests {
@@ -164,5 +168,25 @@ func TestBookOrderFails(t *testing.T) {
 				t.Errorf("placed %d orders, want exactly 1", len(p.orders))
 			}
 		})
+	}
+}
+
+// TestLapInfantsOnly: an offer that prices a baby as a child, with their own
+// seat, is dropped. An older child priced as an adult is fine.
+func TestLapInfantsOnly(t *testing.T) {
+	one, sixteen := 1, 16
+	offer := func(id string, ps ...OfferPassenger) Offer { return Offer{ID: id, Passengers: ps} }
+	adult := OfferPassenger{Type: PassengerAdult}
+	got := LapInfantsOnly([]Offer{
+		offer("lap", adult, OfferPassenger{Type: PassengerInfant, Age: &one}),
+		offer("own seat", adult, OfferPassenger{Type: PassengerChild, Age: &one}),
+		offer("teen as adult", adult, OfferPassenger{Type: PassengerAdult, Age: &sixteen}),
+	})
+	var ids []string
+	for _, o := range got {
+		ids = append(ids, o.ID)
+	}
+	if !reflect.DeepEqual(ids, []string{"lap", "teen as adult"}) {
+		t.Errorf("kept %v", ids)
 	}
 }

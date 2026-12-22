@@ -4,6 +4,15 @@ A site where a customer searches for flights, picks extra bags and seats, and bo
 
 ## Language
 
+**Adult**:
+A passenger aged 18 or over on the day of the first flight.
+
+**Child**:
+A passenger under 18 who isn't an infant.
+
+**Infant**:
+A passenger under 2 on the day of the last flight, travelling on an adult's lap.
+
 **Booking draft**:
 The passengers, extra bags and seats a customer has entered for an offer but not yet booked. It becomes a booking once an order is placed.
 
