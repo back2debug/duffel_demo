@@ -187,7 +187,7 @@ func TestLapInfantsOnly(t *testing.T) {
 	one, sixteen := 1, 16
 	offer := func(id string, ps ...OfferPassenger) Offer { return Offer{ID: id, Passengers: ps} }
 	adult := OfferPassenger{Type: PassengerAdult}
-	got := LapInfantsOnly([]Offer{
+	got := lapInfantsOnly([]Offer{
 		offer("lap", adult, OfferPassenger{Type: PassengerInfant, Age: &one}),
 		offer("own seat", adult, OfferPassenger{Type: PassengerChild, Age: &one}),
 		offer("teen as adult", adult, OfferPassenger{Type: PassengerAdult, Age: &sixteen}),

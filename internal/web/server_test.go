@@ -187,3 +187,18 @@ func TestPriceChangeAsksAgain(t *testing.T) {
 		t.Fatalf("rebook: status %d", resp.StatusCode)
 	}
 }
+
+func TestSearchHidesOtherTimes(t *testing.T) {
+	now := func() time.Time { return testToday.Add(12 * time.Hour) }
+	site, err := New(fake.New(now), slog.New(slog.DiscardHandler), now, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ts := httptest.NewServer(site.Handler())
+	defer ts.Close()
+	// The fake has one morning flight and two later ones.
+	_, body := get(t, ts, twoAdultsQS+"&departure_time=am")
+	if n := len(allOffers.FindAllString(body, -1)); n != 1 || !strings.Contains(body, "2 flights leaving outside your chosen times were hidden") {
+		t.Errorf("%d offers shown, want 1 and a note that 2 were hidden", n)
+	}
+}

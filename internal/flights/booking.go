@@ -108,10 +108,8 @@ func prepareOrder(ctx context.Context, p Provider, req BookingRequest) (OrderReq
 			return OrderRequest{}, fmt.Errorf("passenger %d id doesn't match the offer", i)
 		}
 	}
-	for i, p := range offer.Passengers {
-		if (p.Searched() == PassengerInfant) != (p.Type == PassengerInfant) {
-			return OrderRequest{}, fmt.Errorf("passenger %d is priced as %q: only infants on a lap can be booked", i, p.Type)
-		}
+	if !infantsOnLaps(offer) {
+		return OrderRequest{}, errors.New("only infants on a lap can be booked")
 	}
 	if err := passengerError(CheckPassengers(offer, req.Passengers)); err != nil {
 		return OrderRequest{}, err

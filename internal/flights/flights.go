@@ -10,7 +10,8 @@ import (
 )
 
 // Provider is a source of flight offers that can also place orders.
-// To book, call Book: it runs the checks that must come before PlaceOrder.
+// To search, call Search: it drops the offers the app can't use. To book, call
+// Book: it runs the checks that must come before PlaceOrder.
 type Provider interface {
 	Search(ctx context.Context, req SearchRequest) ([]Offer, error)
 	GetOffer(ctx context.Context, offerID string) (Offer, error)
@@ -245,23 +246,50 @@ func (r SearchRequest) Travellers() (adults, children, infants int) {
 	return r.Adults, children, infants
 }
 
-// LapInfantsOnly drops the offers where a passenger searched for as an
-// infant isn't priced as one, such as an airline giving a baby its own seat
-// at a child fare. The app only books infants on a lap.
-func LapInfantsOnly(offers []Offer) []Offer {
+// SearchResult is the offers to show, and how many were hidden and why.
+type SearchResult struct {
+	Offers        []Offer
+	OutsideTimes  int // leave outside the chosen times
+	SeatedInfants int // give an infant their own seat
+}
+
+// Search asks p for offers and keeps those that leave at the chosen times and
+// have every infant on a lap.
+func Search(ctx context.Context, p Provider, req SearchRequest) (SearchResult, error) {
+	offers, err := p.Search(ctx, req)
+	if err != nil {
+		return SearchResult{}, err
+	}
+	inTime := filterByTime(offers, req)
+	kept := lapInfantsOnly(inTime)
+	return SearchResult{
+		Offers:        kept,
+		OutsideTimes:  len(offers) - len(inTime),
+		SeatedInfants: len(inTime) - len(kept),
+	}, nil
+}
+
+// lapInfantsOnly keeps the offers where infantsOnLaps is true.
+func lapInfantsOnly(offers []Offer) []Offer {
 	var kept []Offer
 	for _, o := range offers {
-		ok := true
-		for _, p := range o.Passengers {
-			if p.Searched() == PassengerInfant && p.Type != PassengerInfant {
-				ok = false
-			}
-		}
-		if ok {
+		if infantsOnLaps(o) {
 			kept = append(kept, o)
 		}
 	}
 	return kept
+}
+
+// infantsOnLaps reports whether exactly the passengers searched for as
+// infants are priced as infants. Some airlines give a baby its own seat at a
+// child fare, but the app only books infants on a lap.
+func infantsOnLaps(o Offer) bool {
+	for _, p := range o.Passengers {
+		if (p.Searched() == PassengerInfant) != (p.Type == PassengerInfant) {
+			return false
+		}
+	}
+	return true
 }
 
 // PassengerDetails fills one passenger slot on the offer.

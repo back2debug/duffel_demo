@@ -108,7 +108,7 @@ func (s *Server) search(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	offers, err := s.provider.Search(r.Context(), req)
+	found, err := flights.Search(r.Context(), s.provider, req)
 	if errors.Is(err, flights.ErrTimeout) {
 		s.log.WarnContext(r.Context(), "search timed out", "err", err)
 		s.renderFailure(w, http.StatusGatewayTimeout, "Search timed out",
@@ -121,17 +121,12 @@ func (s *Server) search(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	inTime := flights.FilterByTime(offers, req)
-	if dropped := len(offers) - len(inTime); dropped > 0 {
-		s.log.InfoContext(r.Context(), "offers outside the chosen times dropped", "dropped", dropped, "kept", len(inTime))
-	}
-	shown := flights.LapInfantsOnly(inTime)
-	if dropped := len(inTime) - len(shown); dropped > 0 {
-		s.log.InfoContext(r.Context(), "offers giving an infant their own seat dropped", "dropped", dropped, "kept", len(shown))
+	if found.OutsideTimes > 0 || found.SeatedInfants > 0 {
+		s.log.InfoContext(r.Context(), "offers hidden", "outside_times", found.OutsideTimes, "seated_infants", found.SeatedInfants, "shown", len(found.Offers))
 	}
 	page := resultsPage{
-		Filtered:      len(offers) - len(inTime),
-		SeatedInfants: len(inTime) - len(shown),
+		Filtered:      found.OutsideTimes,
+		SeatedInfants: found.SeatedInfants,
 		Times:         timesSummary(req),
 		Origin:        req.Origin,
 		Destination:   req.Destination,
@@ -142,7 +137,7 @@ func (s *Server) search(w http.ResponseWriter, r *http.Request) {
 	if !req.ReturnDate.IsZero() {
 		page.Return = formatDate(req.ReturnDate)
 	}
-	for _, o := range shown {
+	for _, o := range found.Offers {
 		page.Offers = append(page.Offers, newOfferView(o))
 	}
 	s.render(w, http.StatusOK, "results.html", page)

@@ -31,10 +31,10 @@ func (w TimeWindow) Contains(t time.Time) bool {
 	return hm >= w.From && hm <= w.To
 }
 
-// FilterByTime keeps the offers whose outbound (and return, if any) leave
+// filterByTime keeps the offers whose outbound (and return, if any) leave
 // inside the requested windows. Duffel narrows the search with the same
 // windows but some airlines ignore them, so this makes sure.
-func FilterByTime(offers []Offer, req SearchRequest) []Offer {
+func filterByTime(offers []Offer, req SearchRequest) []Offer {
 	if req.DepartureTime.Any() && req.ReturnTime.Any() {
 		return offers
 	}
