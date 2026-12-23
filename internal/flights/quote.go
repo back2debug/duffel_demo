@@ -1,6 +1,7 @@
 package flights
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"math/big"
@@ -15,6 +16,9 @@ var (
 	// ErrSeatUnavailable means the seat is taken, gone, or not offered to
 	// that passenger any more.
 	ErrSeatUnavailable = errors.New("seat not available")
+	// ErrSeatUnchecked means the seat maps couldn't be loaded, so nobody knows
+	// whether the seat is free.
+	ErrSeatUnchecked = errors.New("seat couldn't be checked")
 	// ErrSeatConflict means the seat clashes with one accepted before it: the
 	// same seat for two passengers, or two seats for one passenger.
 	ErrSeatConflict = errors.New("seat clashes with another choice")
@@ -28,6 +32,10 @@ var (
 // Choices that can't be booked are left out of all three and listed as
 // rejected. Amounts are exact decimal strings in Currency.
 type Quote struct {
+	Offer       Offer // what was quoted
+	SeatMaps    []SeatMap
+	SeatMapsErr error // why QuoteOffer couldn't load the seat maps, if it couldn't
+
 	Bags          []QuotedBag
 	Seats         []OrderSeat
 	Total         string
@@ -56,6 +64,31 @@ type RejectedSeat struct {
 	ConflictWith string // for ErrSeatConflict: the passenger ID of the seat accepted first
 }
 
+// QuoteOffer loads the seat maps for a freshly fetched offer and quotes the
+// chosen bags and seats. If the maps can't be loaded it still quotes, with
+// every seat rejected as ErrSeatUnchecked, because booking can go ahead
+// without seats. It fails if the offer is gone or its price is unreadable.
+func QuoteOffer(ctx context.Context, p Provider, offer Offer, bags []BagSelection, seats []SeatChoice) (Quote, error) {
+	maps, mapsErr := p.SeatMaps(ctx, offer)
+	if errors.Is(mapsErr, ErrOfferNotFound) {
+		return Quote{}, fmt.Errorf("load seat maps: %w", mapsErr)
+	}
+	if mapsErr != nil {
+		maps = nil
+	}
+	q, err := NewQuote(offer, maps, bags, seats)
+	if err != nil {
+		return Quote{}, err
+	}
+	if mapsErr != nil {
+		q.SeatMapsErr = mapsErr
+		for i := range q.RejectedSeats {
+			q.RejectedSeats[i].Reason = fmt.Errorf("%w: %w", ErrSeatUnchecked, mapsErr)
+		}
+	}
+	return q, nil
+}
+
 // NewQuote checks the chosen bags and seats against the offer and its seat
 // maps, and prices the ones that can be booked. Both should be freshly
 // fetched; maps can be nil if there are no seats. It fails only if the
@@ -65,7 +98,7 @@ func NewQuote(offer Offer, maps []SeatMap, bags []BagSelection, seats []SeatChoi
 	if !sum.add(offer.TotalAmount, 1) {
 		return Quote{}, fmt.Errorf("offer amount %q is not a decimal", offer.TotalAmount)
 	}
-	q := Quote{Currency: offer.TotalCurrency}
+	q := Quote{Offer: offer, SeatMaps: maps, Currency: offer.TotalCurrency}
 
 	options := make(map[string]BagOption, len(offer.Bags))
 	for _, b := range offer.Bags {

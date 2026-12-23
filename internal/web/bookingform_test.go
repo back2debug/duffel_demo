@@ -142,10 +142,14 @@ func TestCheckDraft(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			d := fullDraft()
 			d.Bags, d.Seats = tt.bags, tt.seats
-			c, err := d.check(tt.offer, maps, tt.mapsDown)
+			q, err := flights.NewQuote(tt.offer, maps, d.Bags, d.Seats)
+			if tt.mapsDown {
+				q, err = flights.QuoteOffer(t.Context(), brokenSeatMaps{}, tt.offer, d.Bags, d.Seats)
+			}
 			if err != nil {
 				t.Fatal(err)
 			}
+			c := d.check(q)
 			if len(c.Draft.Bags) != tt.bagsKept || len(c.Draft.Seats) != tt.seatsKept || c.Quote.Total != tt.total {
 				t.Errorf("kept %+v and %+v, total %s", c.Draft.Bags, c.Draft.Seats, c.Quote.Total)
 			}

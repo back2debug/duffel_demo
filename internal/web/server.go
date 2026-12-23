@@ -233,22 +233,19 @@ func (s *Server) book(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	maps, mapsNotice, err := s.seatMaps(r, offer)
+	quote, err := flights.QuoteOffer(r.Context(), s.provider, offer, draft.Bags, draft.Seats)
 	if err != nil {
 		s.offerError(w, r, err)
 		return
 	}
-	checked, err := draft.check(offer, maps, mapsNotice != "")
-	if err != nil {
-		s.offerError(w, r, err)
-		return
-	}
+	checked := draft.check(quote)
+	mapsNotice := s.seatMapsNotice(r, quote)
 	if form.Step != stepBook {
-		s.renderSeats(w, http.StatusOK, offer, maps, checked, form.Token, mapsNotice)
+		s.renderSeats(w, http.StatusOK, checked, form.Token, mapsNotice)
 		return
 	}
 	if len(checked.Problems) > 0 {
-		s.renderSeats(w, http.StatusBadRequest, offer, maps, checked, form.Token, mapsNotice)
+		s.renderSeats(w, http.StatusBadRequest, checked, form.Token, mapsNotice)
 		return
 	}
 
@@ -269,18 +266,11 @@ func (s *Server) book(w http.ResponseWriter, r *http.Request) {
 	}
 
 	booking, err := flights.Book(r.Context(), s.provider, req)
-	var priceChanged *flights.PriceChangedError
+	var refused *flights.RefusedError
 	switch {
-	case errors.As(err, &priceChanged), errors.Is(err, flights.ErrSeatUnavailable):
-		// A price moved, a seat was taken, or the choices changed after the
-		// total was shown. Show the seat page again with fresh data.
-		s.log.InfoContext(r.Context(), "total or seats changed before booking", "offer_id", offerID, "err", err)
-		s.reshowSeats(w, r, req, checked.Draft, priceChanged)
-		return
-	case errors.Is(err, flights.ErrCurrencyMismatch):
-		s.log.ErrorContext(r.Context(), "booking stopped: extra priced in another currency", "offer_id", offerID, "err", err)
-		s.renderError(w, http.StatusUnprocessableEntity, "Extra can't be added",
-			"A bag or seat you chose is priced in a different currency from the flight, so the booking was stopped. Nothing was booked.")
+	case errors.As(err, &refused):
+		s.log.InfoContext(r.Context(), "total or choices changed before booking", "offer_id", offerID, "err", err, "rejected", refused.Unwrap())
+		s.reshowSeats(w, r, req, checked.Draft, refused.Quote)
 		return
 	case errors.Is(err, flights.ErrOutcomeUnknown):
 		s.log.ErrorContext(r.Context(), "booking outcome unknown", "offer_id", offerID, "err", err)
@@ -320,19 +310,14 @@ func (s *Server) book(w http.ResponseWriter, r *http.Request) {
 	s.render(w, http.StatusOK, "confirmation.html", page)
 }
 
-// seatMaps loads the offer's seat maps. If they can't be loaded, booking can
-// still go ahead without seats: it returns no maps and a notice saying so.
-// Only an offer that's gone is returned as an error.
-func (s *Server) seatMaps(r *http.Request, offer flights.Offer) ([]flights.SeatMap, string, error) {
-	maps, err := s.provider.SeatMaps(r.Context(), offer)
-	if errors.Is(err, flights.ErrOfferNotFound) {
-		return nil, "", err
+// seatMapsNotice says that seats can't be chosen because their maps couldn't
+// be loaded, and logs why. It is "" if they were loaded.
+func (s *Server) seatMapsNotice(r *http.Request, q flights.Quote) string {
+	if q.SeatMapsErr == nil {
+		return ""
 	}
-	if err != nil {
-		s.log.WarnContext(r.Context(), "seat maps unavailable", "offer_id", offer.ID, "err", err)
-		return nil, "Seat maps couldn't be loaded just now, so seats can't be chosen. You can still book without them.", nil
-	}
-	return maps, "", nil
+	s.log.WarnContext(r.Context(), "seat maps unavailable", "offer_id", q.Offer.ID, "err", q.SeatMapsErr)
+	return "Seat maps couldn't be loaded just now, so seats can't be chosen. You can still book without them."
 }
 
 // renderOffer shows the passenger page.
@@ -347,13 +332,13 @@ func (s *Server) renderOffer(w http.ResponseWriter, r *http.Request, status int,
 
 // renderSeats shows the seat page, with the quote for everything chosen so
 // far.
-func (s *Server) renderSeats(w http.ResponseWriter, status int, offer flights.Offer, maps []flights.SeatMap,
-	c checkedDraft, token, notice string) {
+func (s *Server) renderSeats(w http.ResponseWriter, status int, c checkedDraft, token, notice string) {
+	offer := c.Quote.Offer
 	l := c.Draft.labels(offer)
 	s.render(w, status, "seats.html", seatPage{
 		Offer:    newOfferView(offer),
 		Hidden:   c.Draft.seatPageFields(offer, token, c.Quote.Total),
-		Flights:  newSeatFlights(offer, maps, c.Draft.Seats, l),
+		Flights:  newSeatFlights(offer, c.Quote.SeatMaps, c.Draft.Seats, l),
 		Summary:  newSummary(offer, c.Quote, l),
 		Total:    formatMoney(c.Quote.Total, c.Quote.Currency),
 		Currency: c.Quote.Currency,
@@ -362,33 +347,24 @@ func (s *Server) renderSeats(w http.ResponseWriter, status int, offer flights.Of
 	})
 }
 
-// reshowSeats is used when Book refuses because the total or a seat changed.
-// It fetches everything again, keeps the choices that are still possible,
-// and asks the customer to check and book again with a new form token.
-func (s *Server) reshowSeats(w http.ResponseWriter, r *http.Request, req flights.BookingRequest, draft bookingDraft, pc *flights.PriceChangedError) {
-	offer, err := s.provider.GetOffer(r.Context(), req.OfferID)
-	if err != nil {
-		s.offerError(w, r, err)
-		return
-	}
-	maps, mapsNotice, err := s.seatMaps(r, offer)
-	if err != nil {
-		s.offerError(w, r, err)
-		return
-	}
-	// Choices that can't be booked any more become problems.
-	checked, err := draft.check(offer, maps, mapsNotice != "")
-	if err != nil {
-		s.offerError(w, r, err)
-		return
-	}
-
-	notice := "A seat you chose is no longer available. Nothing has been booked. Choose again, then press Book."
-	if pc != nil {
+// reshowSeats is used when Book refuses because the total or a choice
+// changed. It keeps the choices that are still possible, and asks the
+// customer to check and book again with a new form token.
+func (s *Server) reshowSeats(w http.ResponseWriter, r *http.Request, req flights.BookingRequest, draft bookingDraft, q flights.Quote) {
+	var notice string
+	switch rejected := q.Rejected(); {
+	case rejected == nil:
 		notice = fmt.Sprintf("The total for your choices is %s, not the %s shown before. Nothing has been booked. Check the total and press Book again.",
-			formatMoney(pc.Total, pc.Currency), formatMoney(req.ExpectedAmount, req.ExpectedCurrency))
+			formatMoney(q.Total, q.Currency), formatMoney(req.ExpectedAmount, req.ExpectedCurrency))
+	case errors.Is(rejected, flights.ErrSeatUnavailable):
+		notice = "A seat you chose is no longer available. Nothing has been booked. Choose again, then press Book."
+	default:
+		notice = "Something you chose can't be booked any more. Nothing has been booked. Check your choices, then press Book."
 	}
-	s.renderSeats(w, http.StatusConflict, offer, maps, checked, s.tokens.issue(offer.ID), notice)
+	if n := s.seatMapsNotice(r, q); n != "" {
+		notice += " " + n
+	}
+	s.renderSeats(w, http.StatusConflict, draft.check(q), s.tokens.issue(q.Offer.ID), notice)
 }
 
 func (s *Server) stylesheet(w http.ResponseWriter, r *http.Request) {

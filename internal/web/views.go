@@ -128,12 +128,11 @@ func (s *Server) homePage(f searchForm, problems []string) homePage {
 // newOfferPage builds the passenger page. Its price covers flights and bags;
 // seats are only carried along. It fails only if the offer can't be priced.
 func newOfferPage(o flights.Offer, st draftState) (offerPage, error) {
-	bagsOnly := st.Draft
-	bagsOnly.Seats = nil
-	c, err := bagsOnly.check(o, nil, false)
+	quote, err := flights.NewQuote(o, nil, st.Draft.Bags, nil)
 	if err != nil {
 		return offerPage{}, err
 	}
+	c := st.Draft.check(quote)
 	d := c.Draft
 	d.Seats = st.Draft.Seats
 

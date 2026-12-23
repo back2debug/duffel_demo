@@ -40,20 +40,22 @@ type OrderSeat struct {
 // had changed. Nothing was booked.
 var ErrOrderPriceChanged = errors.New("order refused: price changed")
 
-// PriceChangedError means the current total (offer plus chosen bags and
-// seats) differs from the total the customer saw. Nothing was booked.
-type PriceChangedError struct {
-	Total    string // the current total for the same choices
-	Currency string
+// RefusedError means Book stopped before an order existed, because the total
+// isn't the one the customer agreed to or a choice can't be booked any more.
+// Quote is the fresh quote that shows it.
+type RefusedError struct{ Quote Quote }
+
+func (e *RefusedError) Error() string {
+	return fmt.Sprintf("booking refused: total for what can be booked is %s %s", e.Quote.Currency, e.Quote.Total)
 }
 
-func (e *PriceChangedError) Error() string {
-	return fmt.Sprintf("price changed to %s %s", e.Currency, e.Total)
-}
+// Unwrap gives the reasons for any rejected choices.
+func (e *RefusedError) Unwrap() error { return e.Quote.Rejected() }
 
 // Book books an offer. It fetches the offer (and seat maps, if seats were
-// chosen) once more, checks the seats, the passengers (see CheckPassengers) and that the total is
-// still the one the customer agreed to, then has p place the order.
+// chosen) once more, checks the choices, the total the customer agreed to and
+// the passengers (see CheckPassengers), then has p place the order. If the
+// choices or total no longer hold, it returns a *RefusedError.
 //
 // It places at most one order and never retries. After ErrOutcomeUnknown the
 // order may exist, so the caller must not try again blindly.
@@ -78,22 +80,24 @@ func prepareOrder(ctx context.Context, p Provider, req BookingRequest) (OrderReq
 	if err != nil {
 		return OrderRequest{}, fmt.Errorf("refresh offer: %w", err)
 	}
-	var maps []SeatMap
-	if len(req.Seats) > 0 {
-		if maps, err = p.SeatMaps(ctx, offer); err != nil {
-			return OrderRequest{}, fmt.Errorf("refresh seat maps: %w", err)
-		}
-	}
 
-	q, err := NewQuote(offer, maps, req.Bags, req.Seats)
+	var q Quote
+	if len(req.Seats) > 0 {
+		q, err = QuoteOffer(ctx, p, offer, req.Bags, req.Seats)
+	} else {
+		q, err = NewQuote(offer, nil, req.Bags, nil)
+	}
 	if err != nil {
 		return OrderRequest{}, err
 	}
-	if err := q.Rejected(); err != nil {
-		return OrderRequest{}, err
-	}
-	if !q.Matches(req.ExpectedAmount, req.ExpectedCurrency) {
-		return OrderRequest{}, &PriceChangedError{Total: q.Total, Currency: q.Currency}
+	if q.Rejected() != nil || !q.Matches(req.ExpectedAmount, req.ExpectedCurrency) {
+		if len(req.Seats) == 0 {
+			// The customer chooses again, so they need the seat maps now.
+			if q, err = QuoteOffer(ctx, p, offer, req.Bags, nil); err != nil {
+				return OrderRequest{}, err
+			}
+		}
+		return OrderRequest{}, &RefusedError{Quote: q}
 	}
 
 	if len(req.Passengers) != len(offer.Passengers) {
@@ -118,14 +122,13 @@ func prepareOrder(ctx context.Context, p Provider, req BookingRequest) (OrderReq
 }
 
 // explainRefusal checks everything again after the provider refused an order
-// on price. If that shows what the customer should know (a new total, a lost
-// seat, an offer that's gone), it returns that. Otherwise, including when the
-// check itself fails, it returns the refusal.
+// on price. If that shows what the customer should know (a fresh quote that
+// differs, or an offer that's gone), it returns that. Otherwise, including
+// when the check itself fails, it returns the provider's refusal.
 func explainRefusal(ctx context.Context, p Provider, req BookingRequest, refusal error) error {
 	_, err := prepareOrder(ctx, p, req)
-	var changed *PriceChangedError
-	if errors.As(err, &changed) || errors.Is(err, ErrSeatUnavailable) || errors.Is(err, ErrOfferNotFound) ||
-		errors.Is(err, ErrUnsupportedOffer) || errors.Is(err, ErrCurrencyMismatch) {
+	var refused *RefusedError
+	if errors.As(err, &refused) || errors.Is(err, ErrOfferNotFound) || errors.Is(err, ErrUnsupportedOffer) {
 		return err
 	}
 	return refusal

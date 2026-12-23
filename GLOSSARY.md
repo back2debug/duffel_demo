@@ -19,6 +19,9 @@ The passengers, extra bags and seats a customer has entered for an offer but not
 **Quote**:
 The current price of a booking draft, line by line, along with any choices that can't be booked.
 
+**Refusal**:
+A booking stopped before an order exists because the total or a choice no longer holds. It comes with a fresh quote.
+
 **Booking**:
 The customer's confirmed purchase of an offer for named passengers, with any extra bags and seats.
 

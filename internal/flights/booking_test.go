@@ -98,8 +98,16 @@ func TestBookWithoutSeatsSkipsMaps(t *testing.T) {
 
 func isPriceChange(total string) func(error) bool {
 	return func(err error) bool {
-		var pc *PriceChangedError
-		return errors.As(err, &pc) && pc.Total == total && pc.Currency == "USD"
+		var r *RefusedError
+		return errors.As(err, &r) && r.Quote.Rejected() == nil && r.Quote.Total == total && len(r.Quote.SeatMaps) == 1
+	}
+}
+
+// isRefused means a choice was rejected for reason, with a fresh quote.
+func isRefused(reason error) func(error) bool {
+	return func(err error) bool {
+		var r *RefusedError
+		return errors.As(err, &r) && errors.Is(err, reason) && r.Quote.Offer.ID == "off_1"
 	}
 }
 
@@ -118,10 +126,12 @@ func TestBookRefusesBeforeOrdering(t *testing.T) {
 		want   func(error) bool
 	}{
 		{"total moved", func(p *memProvider, _ *BookingRequest) { p.offer.TotalAmount = "460.00" }, isPriceChange("500.00")},
-		{"seat taken", func(p *memProvider, _ *BookingRequest) { p.maps = nil }, is(ErrSeatUnavailable)},
+		{"total moved, no seats", func(p *memProvider, r *BookingRequest) { p.offer.TotalAmount, r.Seats = "460.00", nil }, isPriceChange("480.00")},
+		{"seat taken", func(p *memProvider, _ *BookingRequest) { p.maps = nil }, isRefused(ErrSeatUnavailable)},
+		{"bag gone", func(p *memProvider, _ *BookingRequest) { p.offer.Bags = nil }, isRefused(ErrBagUnavailable)},
 		{"offer gone", func(p *memProvider, _ *BookingRequest) { p.offerErr = ErrOfferNotFound }, is(ErrOfferNotFound)},
-		{"seat maps fail", func(p *memProvider, _ *BookingRequest) { p.mapsErr = broken }, is(broken)},
-		{"bag in another currency", func(_ *memProvider, r *BookingRequest) { r.Bags = []BagSelection{{"ase_gbp", 1}} }, is(ErrCurrencyMismatch)},
+		{"seat maps fail", func(p *memProvider, _ *BookingRequest) { p.mapsErr = broken }, isRefused(ErrSeatUnchecked)},
+		{"bag in another currency", func(_ *memProvider, r *BookingRequest) { r.Bags = []BagSelection{{"ase_gbp", 1}} }, isRefused(ErrCurrencyMismatch)},
 		{"too few passengers", func(_ *memProvider, r *BookingRequest) { r.Passengers = r.Passengers[:1] }, anyError},
 		{"passengers swapped", func(_ *memProvider, r *BookingRequest) {
 			r.Passengers[0], r.Passengers[1] = r.Passengers[1], r.Passengers[0]
@@ -151,7 +161,7 @@ func TestBookOrderFails(t *testing.T) {
 		want    func(error) bool
 	}{
 		{"total moved", func(p *memProvider) error { p.offer.TotalAmount = "460.00"; return refusal }, isPriceChange("500.00")},
-		{"seat lost", func(p *memProvider) error { p.maps = nil; return refusal }, is(ErrSeatUnavailable)},
+		{"seat lost", func(p *memProvider) error { p.maps = nil; return refusal }, isRefused(ErrSeatUnavailable)},
 		{"offer gone", func(p *memProvider) error { p.offerErr = ErrOfferNotFound; return refusal }, is(ErrOfferNotFound)},
 		{"total looks the same", func(*memProvider) error { return refusal }, is(refusal)},
 		{"second look fails", func(p *memProvider) error { p.offerErr = errors.New("network"); return refusal }, is(refusal)},

@@ -192,35 +192,28 @@ func passengerProblem(p flights.PassengerProblem, offer flights.Offer) string {
 
 var designatorPattern = regexp.MustCompile(`^[0-9]{1,3}[A-Z]{1,2}$`)
 
-// checkedDraft is a draft measured against a fresh offer and seat maps.
+// checkedDraft is a draft measured against a fresh quote.
 type checkedDraft struct {
 	Draft    bookingDraft // only the bags and seats that can be booked
 	Quote    flights.Quote
 	Problems []string // one for each kind of bag, and each seat, left out
 }
 
-// check prices the draft and leaves out the bags and seats that can't be
-// booked. mapsDown means the seat maps couldn't be loaded, so no seat can be
-// checked and none is kept. It fails only if the offer can't be priced.
-func (d bookingDraft) check(offer flights.Offer, maps []flights.SeatMap, mapsDown bool) (checkedDraft, error) {
+// check leaves out the bags and seats that q, a quote for this draft,
+// rejected, and says why.
+func (d bookingDraft) check(q flights.Quote) checkedDraft {
 	var problems []string
-	if mapsDown && len(d.Seats) > 0 {
-		d.Seats = nil
-		problems = append(problems, "Your seats couldn't be checked, so none were added. Book without seats, or try again.")
-	}
-	q, err := flights.NewQuote(offer, maps, d.Bags, d.Seats)
-	if err != nil {
-		return checkedDraft{}, err
-	}
-
-	l := d.labels(offer)
-	for _, b := range q.RejectedBags {
-		if p := bagProblem(b); !slices.Contains(problems, p) {
+	add := func(p string) {
+		if !slices.Contains(problems, p) {
 			problems = append(problems, p)
 		}
 	}
+	l := d.labels(q.Offer)
+	for _, b := range q.RejectedBags {
+		add(bagProblem(b))
+	}
 	for _, s := range q.RejectedSeats {
-		problems = append(problems, seatProblem(s, l))
+		add(seatProblem(s, l))
 	}
 
 	d.Bags, d.Seats = nil, nil
@@ -230,7 +223,7 @@ func (d bookingDraft) check(offer flights.Offer, maps []flights.SeatMap, mapsDow
 	for _, s := range q.Seats {
 		d.Seats = append(d.Seats, s.SeatChoice)
 	}
-	return checkedDraft{Draft: d, Quote: q, Problems: problems}, nil
+	return checkedDraft{Draft: d, Quote: q, Problems: problems}
 }
 
 func bagProblem(b flights.RejectedBag) string {
@@ -243,6 +236,8 @@ func bagProblem(b flights.RejectedBag) string {
 func seatProblem(s flights.RejectedSeat, l labels) string {
 	flight, name := l.flight(s.SegmentID), l.passenger(s.PassengerID)
 	switch {
+	case errors.Is(s.Reason, flights.ErrSeatUnchecked):
+		return "Your seats couldn't be checked, so none were added. Book without seats, or try again."
 	case !designatorPattern.MatchString(s.Designator):
 		return fmt.Sprintf("%s: choose a seat from the map for %s.", flight, name)
 	case errors.Is(s.Reason, flights.ErrSeatConflict):

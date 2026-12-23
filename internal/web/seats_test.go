@@ -127,46 +127,73 @@ func TestSeatMapsUnavailableStillBooks(t *testing.T) {
 	}
 }
 
-// seatLostOnOrder refuses the order on price, and from then on has no free
-// seats.
-type seatLostOnOrder struct {
+// changesOnOrder refuses the order on price, and from then on its seats or
+// bags are gone, or its seat maps fail.
+type changesOnOrder struct {
 	*fake.Provider
+	lose    string // "seats", "bags" or "maps"
 	refused bool
 }
 
-func (p *seatLostOnOrder) PlaceOrder(context.Context, flights.OrderRequest) (flights.Booking, error) {
+func (p *changesOnOrder) PlaceOrder(context.Context, flights.OrderRequest) (flights.Booking, error) {
 	p.refused = true
 	return flights.Booking{}, flights.ErrOrderPriceChanged
 }
 
-func (p *seatLostOnOrder) SeatMaps(ctx context.Context, offer flights.Offer) ([]flights.SeatMap, error) {
-	maps, err := p.Provider.SeatMaps(ctx, offer)
-	if err != nil || !p.refused {
-		return maps, err
+func (p *changesOnOrder) GetOffer(ctx context.Context, id string) (flights.Offer, error) {
+	o, err := p.Provider.GetOffer(ctx, id)
+	if p.refused && p.lose == "bags" {
+		o.Bags = nil
 	}
-	var full []flights.SeatMap
-	for _, m := range maps {
-		full = append(full, flights.SeatMap{SegmentID: m.SegmentID}) // same flight, nothing to pick
-	}
-	return full, nil
+	return o, err
 }
 
-func TestSeatLostWhenOrderRefusedAsksAgain(t *testing.T) {
-	now := func() time.Time { return testToday.Add(12 * time.Hour) }
-	site, err := New(&seatLostOnOrder{Provider: fake.New(now)}, slog.New(slog.DiscardHandler), now, false)
-	if err != nil {
-		t.Fatal(err)
+func (p *changesOnOrder) SeatMaps(ctx context.Context, offer flights.Offer) ([]flights.SeatMap, error) {
+	switch {
+	case p.refused && p.lose == "seats":
+		return nil, nil
+	case p.refused && p.lose == "maps":
+		return nil, errors.New("seat maps: duffel status 502")
 	}
-	ts := httptest.NewServer(site.Handler())
-	defer ts.Close()
+	return p.Provider.SeatMaps(ctx, offer)
+}
 
-	page := openSeatPage(t, ts, 0, nil)
-	g := groups(page)[0]
-	choice := map[string]string{g: freeSeats(page)[g][0]}
-	_, page = postForm(t, ts, seatForm(page, "seat_review", choice))
-	resp, body := postForm(t, ts, seatForm(page, "book", choice))
-	if resp.StatusCode != http.StatusConflict || !strings.Contains(body, "<h1>Choose seats</h1>") ||
-		!strings.Contains(body, "A seat you chose is no longer available. Nothing has been booked.") {
-		t.Fatalf("status %d, want the seat page again with the reason", resp.StatusCode)
+// When a choice is lost at the last moment, the seat page comes back and says
+// so, and the customer keeps what they typed.
+func TestRefusedBookingAsksAgain(t *testing.T) {
+	for lose, want := range map[string]string{
+		"seats": "A seat you chose is no longer available. Nothing has been booked.",
+		"bags":  "that choice of bags can&#39;t be added",
+		"maps":  "Your seats couldn&#39;t be checked, so none were added.",
+	} {
+		t.Run(lose, func(t *testing.T) {
+			now := func() time.Time { return testToday.Add(12 * time.Hour) }
+			p := &changesOnOrder{Provider: fake.New(now), lose: lose}
+			site, err := New(p, slog.New(slog.DiscardHandler), now, false)
+			if err != nil {
+				t.Fatal(err)
+			}
+			ts := httptest.NewServer(site.Handler())
+			defer ts.Close()
+
+			page := openSeatPage(t, ts, 0, func(form url.Values) {
+				offer, err := p.GetOffer(t.Context(), form.Get("offer_id"))
+				if err != nil {
+					t.Fatal(err)
+				}
+				form.Set(bagField(offer.Bags[0].ID), "1")
+			})
+			g := groups(page)[0]
+			choice := map[string]string{g: freeSeats(page)[g][0]}
+			_, page = postForm(t, ts, seatForm(page, "seat_review", choice))
+			resp, body := postForm(t, ts, seatForm(page, "book", choice))
+			if resp.StatusCode != http.StatusConflict || !strings.Contains(body, "<h1>Choose seats</h1>") ||
+				!strings.Contains(body, "Nothing has been booked.") || !strings.Contains(body, want) {
+				t.Errorf("status %d, want the seat page again with %q", resp.StatusCode, want)
+			}
+			if !strings.Contains(body, `name="p1_given_name" value="Second"`) {
+				t.Error("the passenger details were lost")
+			}
+		})
 	}
 }
