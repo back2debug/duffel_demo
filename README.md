@@ -68,7 +68,7 @@ staticcheck ./...    # go install honnef.co/go/tools/cmd/staticcheck@latest
 govulncheck ./...    # go install golang.org/x/vuln/cmd/govulncheck@latest
 ```
 
-The tests need no token or network. They use saved Duffel responses in `internal/duffel/testdata` and a fake Duffel server.
+The tests need no token or network. They use saved Duffel responses in `internal/duffel/testdata` and a fake Duffel server. The order IDs (`ord_...`) and booking references in the saved responses are fake too.
 
 ## Layout
 
